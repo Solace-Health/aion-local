@@ -29,7 +29,7 @@ server as host processes.
 Clone this repo (or unpack the release archive), then:
 
 ```
-cd aion-local
+cd aion-local/local
 npm ci
 npm run build
 npm link
@@ -38,7 +38,7 @@ aion init --install native --provider openai
 
 `npm link` puts `aion` on your PATH as a symlink back to this working tree. Choose the
 installation (`native` or `docker`) and the provider (`anthropic` or `openai`) once; `init`
-records both in `.env`, and every later command uses them. `aion init --install docker --provider
+records both in `local/.env`, and every later command uses them. `aion init --install docker --provider
 anthropic` sets up the other combination. Either provider works with either installation.
 
 `init` provisions the whole substrate: starts Neo4j (installing and configuring it on the native
@@ -68,7 +68,7 @@ default, on `claude-haiku-4-5` (`AION_ANTHROPIC_MODEL`), or `openai` on `gpt-6-l
 (`AION_OPENAI_MODEL`). Only that provider's key is read. There is no per-role choice: recall's
 assessment call, reflection with every stage behind it, the maintenance judgments, narratives and
 batched description refreshes all reach the same place. Routing resolves once at boot
-(`packages/core/src/infrastructure/providers/routing.ts`) and `aion status` prints it.
+(`local/packages/core/src/infrastructure/providers/routing.ts`) and `aion status` prints it.
 
 Embeddings run on `snowflake-arctic-embed2` on the host Ollama under either install profile, and
 are never routed: one model owns the vector space for the life of the substrate. Ollama serves
@@ -80,7 +80,7 @@ serves retrieval's own ranking without the model's assessment. The pack's metada
 a caller reading one knows which kind of pack it is. Every generation
 stays queued: the reflection worker puts a job back without spending an attempt, `aion status`
 prints `routing cue=queued(<provider>) reflect=queued(<provider>)`, and `aion doctor` says the
-same under `ollama-round-trip` and `hooks-route`. Put the key in `.env`, rerun `aion init`, and the
+same under `ollama-round-trip` and `hooks-route`. Put the key in `local/.env`, rerun `aion init`, and the
 queue drains. Nothing falls back to a local model or to the other provider.
 
 **Cost.** A daily dollar ceiling (`AION_DAILY_CEILING_USD`, $5; the older
@@ -107,17 +107,17 @@ when to remember into a fixed cadence: recall at session start and on a substant
 capture on compaction, stop, subagent stop, and session end.
 
 There is one setup, whichever provider you choose. `init` settles the selected provider's key in
-`.env`: a key already recorded there wins over one exported only in the shell, a key exported only
+`local/.env`: a key already recorded there wins over one exported only in the shell, a key exported only
 in the shell is recorded, and otherwise a terminal offers an optional prompt. An empty answer, or
 an unattended `--yes`, leaves capture and local embeddings running and hosted generation queued; a
-missing key is not a second mode. To add or change a key later, put it in `.env` as
+missing key is not a second mode. To add or change a key later, put it in `local/.env` as
 `AION_ANTHROPIC_API_KEY=...` or `AION_OPENAI_API_KEY=...` and rerun `aion init`; the service
 restarts with it and the queued work drains. Removing it and rerunning init puts generation back in
 the queue.
 
 `aion hooks install | uninstall | status` does the hook half on its own. `--harness codex`
 points the same commands at `$CODEX_HOME/hooks.json` and the aion server block in the
-`config.toml` beside it. The hook client runs on host Node from `packages/cli/dist`, which the
+`config.toml` beside it. The hook client runs on host Node from `local/packages/cli/dist`, which the
 quickstart's `npm run build` produces on either installation. Every hook fails open: a service that is down or a payload it
 cannot read exits 0 and the turn proceeds. See [docs/harness.md](docs/harness.md) for what
 each hook does, what codex does differently, and the settings JSON for a manual install.
@@ -149,7 +149,7 @@ sources are newer than it. `aion help` and `aion <command> --help` print the cat
 command's flags on the host, without starting Docker or the service.
 
 `npm link` makes `aion` a symlink back to this working tree, so it always runs your current
-checkout; a symlink of `bin/aion` into any directory on your PATH does the same. `npm unlink -g
+checkout; a symlink of `local/bin/aion` into any directory on your PATH does the same. `npm unlink -g
 aion-local` removes the linked one. A copying install (`npm install -g .`) does not work and says
 so: the CLI orchestrates the repo it lives in.
 
@@ -189,7 +189,7 @@ semantics, the logging layout, and the knobs an operator tunes are in
 ## Architecture
 
 ```
-packages/
+local/packages/
   protocol/   Zod wire schemas for both tools (the leaf contract)
   core/       recall, reflection, introspection, and the infrastructure they run on
   mcp/        the MCP server: tool definitions, HTTP transport, session multiplexing
@@ -210,11 +210,12 @@ Where to read deeper:
 - [docs/operations.md](docs/operations.md): running it day to day
 - [docs/degradation.md](docs/degradation.md): what happens when Ollama or Neo4j is down or slow
 - [docs/harness.md](docs/harness.md): the Claude Code and Codex hooks, and the two cadence profiles
-- [AGENTS.md](AGENTS.md): conventions and the gate, for anyone (or any agent) changing the code
+- [local/AGENTS.md](local/AGENTS.md): conventions and the gate, for anyone (or any agent) changing the code
 
 ## Development
 
 ```
+cd local
 npm ci
 npm test                  # three vitest projects: unit, then integration, then integration-ollama
 npm run test:unit         # no external services required
@@ -226,7 +227,7 @@ npm run format:check      # prettier --check .
 ```
 
 A change gates on all of those, plus the scripted re-exercise batteries and `aion doctor` green
-against the live stack. `AGENTS.md` holds the full gate definition. Integration
+against the live stack. `local/AGENTS.md` holds the full gate definition. Integration
 tests read `AION_OLLAMA_URL`; when you run them on the host rather than in the container,
 export it first:
 
@@ -235,7 +236,7 @@ export AION_OLLAMA_URL=http://127.0.0.1:11434
 ```
 
 The keys need no export. An integration run reads `AION_ANTHROPIC_API_KEY`,
-`AION_ANTHROPIC_MODEL`, `AION_OPENAI_API_KEY` and `AION_OPENAI_MODEL` from the repo `.env` for
+`AION_ANTHROPIC_MODEL`, `AION_OPENAI_API_KEY` and `AION_OPENAI_MODEL` from `local/.env` for
 whichever of them the shell left unset. Those four are the only values loaded from the file.
 Which provider a run measures is not one of them: it is Anthropic unless the shell exports
 `AION_GENERATION_PROVIDER=openai`.

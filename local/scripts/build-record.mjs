@@ -93,10 +93,17 @@ export function sourceState(root) {
     .split('\0')
     .filter((path) => path !== '' && existsSync(join(root, path)));
   const paths = [...new Set(listed)].sort();
+  // `hash-object --stdin-paths` reads its paths from the top of the work tree, not from the
+  // directory git was pointed at. The prefix is empty when this project is the whole repository.
+  const prefix = paths.length === 0 ? '' : git(root, ['rev-parse', '--show-prefix']).trim();
   const blobs =
     paths.length === 0
       ? []
-      : git(root, ['hash-object', '--stdin-paths'], `${paths.join('\n')}\n`)
+      : git(
+          root,
+          ['hash-object', '--stdin-paths'],
+          `${paths.map((path) => prefix + path).join('\n')}\n`,
+        )
           .trim()
           .split('\n');
   const inputs = digest(paths.flatMap((path, index) => [path, blobs[index] ?? '']));
