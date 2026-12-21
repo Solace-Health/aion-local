@@ -12,10 +12,13 @@ Class {
 
 { #category : 'default-mode' }
 VimNormalMode >> appendNewLine: aKeyboardEvent [
- "o"
-	editor cursorEnd: aKeyboardEvent.
-	editor insertAndSelect: String cr at: editor pointIndex.
-	editor cursorRight: aKeyboardEvent.
+	"o"
+
+	| end |
+	end := self indexOfEndOfCurrentLine.
+	editor selectAt: end.
+	editor addString: String cr.
+	editor selectAt: end + 1.
 	^ self insertMode
 ]
 
@@ -44,7 +47,6 @@ VimNormalMode >> copyLine: aKeyboardEvent [
    ifTrue: [ '' ]
    ifFalse: [ String cr , editor clipboardText ].
  editor clipboardTextPut: text.
-	Transcript << (editor clipboardText asArray asString); cr.
 	editor selectAt: position."
 	^ self normalMode
 ]
@@ -106,7 +108,8 @@ VimNormalMode >> cursorBackwardWordBegin: aKeyboardEvent [
 	index = 1 
 	 ifTrue: [editor selectAt: index. ^ self normalMode].
 						
-	[ index > 1 
+	"Down to 0 and not 1, or a word that begins the text is missed by one."
+	[ index >= 1 
 		 ifTrue: [(str at: index) isAlphaNumeric]
 		 ifFalse: [false]]
 			whileTrue: [index := index - 1].
@@ -126,8 +129,8 @@ VimNormalMode >> cursorBufferBegin: aKeyboardEvent [
 { #category : 'default-mode' }
 VimNormalMode >> cursorBufferEnd: aKeyboardEvent [
 	"G"
-	aKeyboardEvent shiftPressed
-		ifTrue: [ editor selectAt: (editor string size) + 1 ].
+
+	editor selectAt: editor string size + 1.
 	^ self normalMode
 ]
 
@@ -169,8 +172,12 @@ VimNormalMode >> cursorLineBeginNoneEmptyInBlankLine: aKeyboardEvent [
 
 { #category : 'default-mode' }
 VimNormalMode >> cursorLineBeginNoneEmptyInNonBlankLine: aKeyboardEvent [
- self cursorLineBegin: aKeyboardEvent. 
- self cursorWordBegin: aKeyboardEvent.
+	| str index |
+	self cursorLineBegin: aKeyboardEvent.
+	str := editor string.
+	index := editor pointIndex.
+	[ index <= str size and: [ (str at: index) isSeparator ] ] whileTrue: [ index := index + 1 ].
+	editor selectAt: index.
 	^ self normalMode
 ]
 
@@ -282,7 +289,6 @@ VimNormalMode >> deleteBufferBegin_: aKeyboardEvent [
 | start end | 
  start := 1.
 	end   := editor string indexOf: (Character cr) startingAt: (editor pointIndex) ifAbsent: (editor string size) + 1.
-	Transcript show: (start asString) , ':', (end asString); cr.
 	editor selectFrom: start to: end.
 	editor cut
 ]
@@ -299,20 +305,19 @@ VimNormalMode >> deleteBufferEnd: aKeyboardEvent [
 
 { #category : 'delete-mode' }
 VimNormalMode >> deleteLine: aKeyboardEvent [
- "dd"
- |start end position |. 
-			position := editor pointIndex.
-			editor cursorHome: aKeyboardEvent.
-			start := editor pointIndex.
-			editor cursorEnd: aKeyboardEvent.
-			end := editor pointIndex.
-			editor selectFrom: start to: end.
-			editor cut.  
-    (start = end) & (end > (editor string size))
-     ifTrue: [ editor backspace: aKeyboardEvent. editor clipboardTextPut: String cr. ^ self normalMode ].
- 			start = end 
-     ifTrue:  [ editor clipboardTextPut: '' ]
-     ifFalse: [ editor clipboardTextPut: (String cr , editor clipboardText) ].
+	"dd. The line goes with the line end after it, or, for the last line, the one before it. The clipboard gets the line with a line end in front, which is how pasteText: knows to paste it as a line."
+
+	| str start end text |
+	str := editor string.
+	str isEmpty ifTrue: [ ^ self normalMode ].
+	start := (self lastEndOfLineIndex: editor pointIndex) + 1.
+	end := self endOfLineIndex: editor pointIndex.
+	text := str copyFrom: start to: end - 1.
+	end <= str size
+		ifTrue: [ editor selectFrom: start to: end ]
+		ifFalse: [ editor selectFrom: (start - 1 max: 1) to: str size ].
+	editor cut.
+	editor clipboardTextPut: String cr , text.
 	^ self normalMode
 ]
 
@@ -439,7 +444,7 @@ VimNormalMode >> findNextCharacter: aKeyboardEvent [
 
 { #category : 'find-mode' }
 VimNormalMode >> findNextIndexOfCharacter: aKeyboardEvent [
-	| c pointIndex begin | 
+	| c pointIndex begin found | 
  pointIndex := editor pointIndex. 
 
  pointIndex = (editor string size + 1)
@@ -449,7 +454,9 @@ VimNormalMode >> findNextIndexOfCharacter: aKeyboardEvent [
  begin := (editor string at: pointIndex) = c | (pointIndex < ((editor string size) + 1))
   ifTrue: [ pointIndex + 1 ]
   ifFalse: [ pointIndex ].
- ^ editor string indexOf: c startingAt: begin ifAbsent: pointIndex.
+	found := editor string indexOf: c startingAt: begin ifAbsent: pointIndex.
+	"The search stays in the line."
+	^ found > (self endOfLineIndex: pointIndex) ifTrue: [ pointIndex ] ifFalse: [ found ]
 ]
 
 { #category : 'find-mode' }
@@ -463,7 +470,7 @@ VimNormalMode >> findPreviousCharacter: aKeyboardEvent [
 
 { #category : 'find-mode' }
 VimNormalMode >> findPreviousIndexOfCharacter: aKeyboardEvent [
-	| c pointIndex begin | 
+	| c pointIndex begin found | 
  pointIndex := editor pointIndex. 
 
  pointIndex = 1
@@ -473,33 +480,38 @@ VimNormalMode >> findPreviousIndexOfCharacter: aKeyboardEvent [
  begin := (pointIndex = ((editor string size) + 1) or: [ (editor string at: pointIndex) = c ])
   ifTrue: [ pointIndex - 1 ]
   ifFalse: [ pointIndex ].
- ^ editor string lastIndexOf: c startingAt: begin ifAbsent: pointIndex.
+	found := editor string lastIndexOf: c startingAt: begin ifAbsent: pointIndex.
+	"The search stays in the line."
+	^ found <= (self lastEndOfLineIndex: pointIndex) ifTrue: [ pointIndex ] ifFalse: [ found ]
 ]
 
 { #category : 'default-mode' }
 VimNormalMode >> forwardDelete: aKeyboardEvent [
+	"x. At the end of a line there is no character under the cursor, and the line is not joined to the next."
+
+	| index |
+	index := editor pointIndex.
+	(index > editor string size or: [ (editor string at: index) = Character cr ]) ifTrue: [ ^ self normalMode ].
 	editor forwardDelete: aKeyboardEvent.
+	^ self normalMode
 ]
 
 { #category : 'event' }
-VimNormalMode >> handleInput: aKeyboardEvent for: anEditor [
-	| key action newMode newKeymap performAction |
-	editor := anEditor. 
-	key := aKeyboardEvent keyCharacter.
+VimNormalMode >> handleKey: key event: aKeyboardEvent for: anEditor [
+	| action newMode newKeymap performAction |
+	editor := anEditor.
 	 
-	(keymap isKindOf: VimNormalDefaultModeKeymap) & (aKeyboardEvent keyCharacter isDigit)
+	(keymap isKindOf: VimNormalDefaultModeKeymap) & (key isDigit)
   ifTrue: [ (key = $0 & times = '') ifFalse: [times := (times , key asString). ^ self] ]. 
 
 	newKeymap := (self updateKeymap: aKeyboardEvent).
 		
 	(keymap isKindOf: VimNormalDefaultModeKeymap) & ((newKeymap isKindOf: VimNormalDefaultModeKeymap) not)
 	 ifTrue: [  
-   Transcript << newKeymap asString; cr.
 		 keymap := newKeymap. ^ self ].
 	keymap := newKeymap.
 	
 	action := (keymap keymap) at: key ifAbsent: [ #noop: ].
-"	Transcript << key asciiValue; cr."
 	
 	action == #noop:
 		ifTrue: [ keys := ''. ].
@@ -541,7 +553,6 @@ VimNormalMode >> initialize [
 { #category : 'default-mode' }
 VimNormalMode >> insertAfterCursor: aKeyboardEvent [
  "select all. cmd + a"
- Transcript << (aKeyboardEvent commandKeyPressed asString); cr.
  aKeyboardEvent commandKeyPressed & aKeyboardEvent shiftPressed not & aKeyboardEvent controlKeyPressed not & aKeyboardEvent altKeyPressed not
   ifTrue: [ editor selectFrom: 1 to: (editor string size + 1). ^ self normalMode ]. 
 
@@ -563,18 +574,14 @@ VimNormalMode >> insertBeforeCursor: aKeyboardEvent [
 
 { #category : 'default-mode' }
 VimNormalMode >> insertNewLine: aKeyboardEvent [
- "O"
- |start|.
- aKeyboardEvent shiftPressed
-	 ifTrue: [
-		editor cursorHome: aKeyboardEvent.
-	 start := editor pointIndex.
-	 editor insertAndSelect: String cr at: start.
-	 editor cursorUp: aKeyboardEvent.
-	 editor selectFrom: start to: start .
-	 editor replaceSelectionWith: ''.
-	 ^ self insertMode]
-  ifFalse: [ ^ self normalMode ]
+	"O"
+
+	| start |
+	self cursorLineBegin: aKeyboardEvent.
+	start := editor pointIndex.
+	editor addString: String cr.
+	editor selectAt: start.
+	^ self insertMode
 ]
 
 { #category : 'testing' }
@@ -595,11 +602,12 @@ VimNormalMode >> pasteText: aKeyboardEvent [
 	  editor paste . 
 	  ^ self normalMode ]. 
 
-	pasteLines := [ 
-			self cursorLineEnd: aKeyboardEvent. 
-    editor paste. 
-    self cursorLineBegin: aKeyboardEvent.
-  ]. 
+	"The cursor goes to the beginning of what was pasted."
+	pasteLines := [ | end |
+		end := self indexOfEndOfCurrentLine.
+		editor selectAt: end.
+		editor paste.
+		editor selectAt: end + 1 ]. 
 
  paste :=  [ editor paste ].
 	
@@ -628,7 +636,7 @@ VimNormalMode >> replaceCharacter: aKeyboardEvent [
  "r"
  | str position |.
  position := editor pointIndex.
- str := (Character value: (aKeyboardEvent keyValue)) asString.
+ str := aKeyboardEvent keyCharacter asString.
 	editor selectFrom: position to: position. 
 	editor replaceSelectionWith: str.
 	editor selectAt: position.
@@ -640,7 +648,7 @@ VimNormalMode >> replaceString: aKeyboardEvent [
  "r"
  | str position |.
  position := editor pointIndex.
- str := (Character value: (aKeyboardEvent keyValue)) asString.
+ str := aKeyboardEvent keyCharacter asString.
 	editor selectFrom: position to: position. 
 	editor replaceSelectionWith: str.
 	editor selectAt: position + 1.
@@ -649,8 +657,11 @@ VimNormalMode >> replaceString: aKeyboardEvent [
 
 { #category : 'default-mode' }
 VimNormalMode >> undo [
+	"u. The editor selects what it brought back; normal mode has no selection."
+
 	editor undo.
-	^ self normalMode.
+	editor selectAt: editor startIndex.
+	^ self normalMode
 ]
 
 { #category : 'keymap' }

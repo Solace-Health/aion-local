@@ -163,13 +163,16 @@ VimAbstractMode >> endOfLineIndex: characterIndex [
 
 { #category : 'event' }
 VimAbstractMode >> handleInput: aKeyboardEvent for: anEditor [
-	| key action newMode |
-	editor := anEditor. 
-	key := Character value: aKeyboardEvent keyValue.
+	"A character was typed. Answer the mode the editor is in afterwards."
+
+	^ self handleKey: aKeyboardEvent keyCharacter event: aKeyboardEvent for: anEditor
+]
+
+{ #category : 'event' }
+VimAbstractMode >> handleKey: key event: aKeyboardEvent for: anEditor [
+	| action newMode |
+	editor := anEditor.
 	action := (keymap keymap) at: key ifAbsent: [ #noop: ].
-	Transcript
-		show: action;
-		cr.
 	action == #noop:
 		ifTrue: [ keys := ''. ].
 	newMode := action asString endsWithAColon

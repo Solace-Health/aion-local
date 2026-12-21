@@ -10,10 +10,9 @@ Class {
 	#package : 'SmalltalkVimMode2'
 }
 
-{ #category : 'as yet unclassified' }
-VimInsertMode >> handleInput: aKeyboardEvent for: anEditor [
- editor := anEditor.
- aKeyboardEvent commandKeyPressed & aKeyboardEvent keyCharacter = $a
-  ifTrue: [ editor selectAll: aKeyboardEvent ].
- ^ self
+{ #category : 'event' }
+VimInsertMode >> handleKey: key event: aKeyboardEvent for: anEditor [
+	"Nothing to do: in insert mode the editor inserts what is typed."
+
+	^ self
 ]

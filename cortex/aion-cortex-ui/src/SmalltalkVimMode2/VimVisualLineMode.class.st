@@ -12,11 +12,28 @@ Class {
 
 { #category : 'vim-visual-line-mode' }
 VimVisualLineMode >> copySelectedLines: aKeyboardEvent [
- | text |
- text := editor selection , String cr.
- editor clipboardTextPut: text.
- editor selectAt: markStartIndex.
- ^ self normalMode.
+	"y. The clipboard gets the lines with a line end in front, which is how pasteText: knows to paste them as lines."
+
+	editor clipboardTextPut: String cr , editor selection asString.
+	editor selectAt: markStartIndex.
+	^ self normalMode
+]
+
+{ #category : 'vim-visual-line-mode' }
+VimVisualLineMode >> cut: aKeyboardEvent [
+	"d and x. The lines go with the line end after them, or, at the end of the text, the one before them."
+
+	| str start stop text |
+	str := editor string.
+	start := editor startIndex.
+	stop := editor stopIndex.
+	text := str copyFrom: start to: stop - 1.
+	stop <= str size
+		ifTrue: [ editor selectFrom: start to: stop ]
+		ifFalse: [ editor selectFrom: (start - 1 max: 1) to: str size ].
+	editor cut.
+	editor clipboardTextPut: String cr , text.
+	^ self normalMode
 ]
 
 { #category : 'initialization' }
@@ -45,8 +62,6 @@ VimVisualLineMode >> lineModeMarkBufferEnd: aKeyboardEvent [
 VimVisualLineMode >> lineModeMarkDown: aKeyboardEvent [
  "j"
  "Halt now."
- Transcript show: 'lineModeMarkDown: ' ,(editor startIndex asString) , ':', (editor stopIndex asString); cr. 
- Transcript show: 'lineModeMarkDown: ' ,(markStartIndex asString) , ':', (markStopIndex asString); cr.
  markStartIndex = editor startIndex "| (((markStartIndex - 1) = editor startIndex) & markStopIndex = editor stopIndex)"
   ifTrue: [ ^ self lineModeMarkDownBelow: aKeyboardEvent ].
 
@@ -58,7 +73,6 @@ VimVisualLineMode >> lineModeMarkDown: aKeyboardEvent [
 VimVisualLineMode >> lineModeMarkDownAbove: aKeyboardEvent [
  "j"
  | begin end |
- Transcript show: 'lineModeMarkDownAbove: ' ,(editor startIndex asString) , ':', (editor stopIndex asString); cr.
  begin := self endOfLineIndex: (editor startIndex). 
  begin ~= 1 
   ifTrue: [ begin := begin + 1 ]. 
@@ -71,7 +85,6 @@ VimVisualLineMode >> lineModeMarkDownAbove: aKeyboardEvent [
 VimVisualLineMode >> lineModeMarkDownBelow: aKeyboardEvent [
  "j"
  | begin end index| 
- Transcript show: 'lineModeMarkDownBelow: ' ,(editor startIndex asString) , ':', (editor stopIndex asString); cr.
  begin := editor startIndex.
  editor stopIndex = (editor string size + 1) 
   ifTrue: [ ^ self ]. 
@@ -84,8 +97,6 @@ VimVisualLineMode >> lineModeMarkDownBelow: aKeyboardEvent [
 { #category : 'vim-visual-line-mode' }
 VimVisualLineMode >> lineModeMarkUp: aKeyboardEvent [
  "k"
-  Transcript show: 'lineModeMarkUp: ' ,(editor startIndex asString) , ':', (editor stopIndex asString); cr. 
-  Transcript show: 'lineModeMarkUp: ' ,(markStartIndex asString) , ':', (markStopIndex asString); cr.
  markStopIndex = editor stopIndex
   ifTrue: [ ^ self lineModeMarkUpAbove: aKeyboardEvent ]. 
 
@@ -97,7 +108,6 @@ VimVisualLineMode >> lineModeMarkUp: aKeyboardEvent [
 VimVisualLineMode >> lineModeMarkUpAbove: aKeyboardEvent [
  "k" 
  | begin end |
- Transcript show: 'mark: ', markIndex asString, ', length = ', editor selection size asString; cr. 
 
  end := editor stopIndex.
  editor startIndex = 1 
@@ -112,7 +122,6 @@ VimVisualLineMode >> lineModeMarkUpAbove: aKeyboardEvent [
 VimVisualLineMode >> lineModeMarkUpBelow: aKeyboardEvent [
  "k" 
  | begin end |
- Transcript show: 'mark: ', markIndex asString, ', length = ', editor selection size asString; cr. 
 
  begin := editor startIndex.
  end := self lastEndOfLineIndex: (editor stopIndex - 1).

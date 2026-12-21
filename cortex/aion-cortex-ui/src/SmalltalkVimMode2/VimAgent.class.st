@@ -1,5 +1,14 @@
 "
-I hold the vim mode an editor is in. The editor hands me each key; I pass it to the current mode and keep the mode it answers. Escape always brings back normal mode.
+I hold the vim mode one editor is in. The editor hands me each key; I pass it to the current mode and keep the mode it answers. Escape always brings back normal mode and drops the selection.
+
+The cursor shows the mode: a bar in insert mode, a block in the others. RubCursor>>updateBounds draws it and asks the editor, which asks me.
+
+There is one of me for each editor, kept on my class side in a table that lets go of an editor once nothing else holds it. The editor classes belong to Pharo and have no variable to keep me in.
+
+Vim keys are on for every code editor while I am enabled, which I am unless told otherwise:
+
+	VimAgent disable.
+	VimAgent enable.
 
 I come from SmalltalkVimMode by unchartedworks (https://github.com/webcpu/SmalltalkVimMode, commit 899939877a5678f06c64380a9bf6011da9797df7, MIT license). The README of the SmalltalkVimMode2 package tells what has changed since.
 "
@@ -9,37 +18,104 @@ Class {
 	#instVars : [
 		'mode'
 	],
+	#classInstVars : [
+		'agents',
+		'enabled'
+	],
 	#category : 'SmalltalkVimMode2',
 	#package : 'SmalltalkVimMode2'
 }
 
-{ #category : 'accessing' }
-VimAgent >> getMode: aKeyboardEvent [
- mode isNil | (aKeyboardEvent keyCharacter = Character escape)
-  ifTrue: [ ^ VimAbstractMode normalMode ]
-  ifFalse: [^  mode ].
+{ #category : 'enabling' }
+VimAgent class >> disable [
+
+	enabled := false.
+	self showModeInEveryEditor
+]
+
+{ #category : 'enabling' }
+VimAgent class >> enable [
+
+	enabled := true.
+	self showModeInEveryEditor
 ]
 
 { #category : 'accessing' }
-VimAgent >> handleInput: aKeyboardEvent for: editor [
-	| handled |
-  mode    := self getMode: aKeyboardEvent.
-  handled := (mode isKindOf: VimInsertMode) not.
-		mode := mode handleInput: aKeyboardEvent for: editor.
-	 ^ handled
+VimAgent class >> for: anEditor [
+	"The agent of this editor, made the first time it is asked for."
+
+	^ (agents ifNil: [ agents := WeakIdentityKeyDictionary new ])
+		  at: anEditor
+		  ifAbsentPut: [ self new ]
+]
+
+{ #category : 'enabling' }
+VimAgent class >> isEnabled [
+
+	^ enabled ifNil: [ true ]
+]
+
+{ #category : 'displaying' }
+VimAgent class >> showModeInEveryEditor [
+
+	agents ifNotNil: [ agents keysAndValuesDo: [ :editor :agent | editor ifNotNil: [ agent showModeIn: editor ] ] ]
+]
+
+{ #category : 'event handling' }
+VimAgent >> handleInput: aKeyboardEvent for: anEditor [
+	"A character was typed. Answer whether I took it; when I did not, the editor inserts it."
+
+	self isInsertMode ifTrue: [ ^ false ].
+	mode := self mode handleInput: aKeyboardEvent for: anEditor.
+	self showModeIn: anEditor.
+	^ true
+]
+
+{ #category : 'event handling' }
+VimAgent >> handleKeyDown: aKeyboardEvent for: anEditor [
+	"A key went down. Keys that type no character are only seen here: Escape, and Ctrl-r, which the key tables know as the character 18. Answer whether I took it; when I did not, the editor looks for a shortcut of its own."
+
+	aKeyboardEvent key = KeyboardKey escape ifTrue: [
+		mode := VimAbstractMode normalMode.
+		anEditor hasSelection ifTrue: [ anEditor selectAt: anEditor startIndex ].
+		self showModeIn: anEditor.
+		^ true ].
+	self isInsertMode ifTrue: [ ^ false ].
+	(aKeyboardEvent controlKeyPressed and: [ aKeyboardEvent key = KeyboardKey R ]) ifTrue: [
+		mode := self mode handleKey: (Character value: 18) event: aKeyboardEvent for: anEditor.
+		self showModeIn: anEditor.
+		^ true ].
+	^ false
 ]
 
 { #category : 'testing' }
 VimAgent >> isInsertMode [
- ^ mode isKindOf: VimInsertMode
+
+	^ mode isKindOf: VimInsertMode
 ]
 
 { #category : 'testing' }
 VimAgent >> isNormalMode [
- ^ mode isKindOf: VimNormalMode
+
+	^ self mode isKindOf: VimNormalMode
+]
+
+{ #category : 'accessing' }
+VimAgent >> mode [
+	"An editor starts in normal mode."
+
+	^ mode ifNil: [ mode := VimAbstractMode normalMode ]
 ]
 
 { #category : 'accessing' }
 VimAgent >> mode: aMode [
- mode := aMode
+
+	mode := aMode
+]
+
+{ #category : 'displaying' }
+VimAgent >> showModeIn: anEditor [
+	"The cursor has the shape of the mode. It reshapes itself when it moves; this is for a mode that changes while it stays where it is."
+
+	anEditor textArea cursor ifNotNil: [ :cursor | cursor updateBounds ]
 ]
