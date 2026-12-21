@@ -7,7 +7,9 @@ I am a tiling window manager for a Pharo world: I place its windows side by side
 	TatamiWindowManager current retile.
 	TatamiWindowManager stop.
 
-The arrangement is a TatamiLayoutTree with a window in each leaf. I hear from the world when a window opens or closes and from each window when it is activated, and keep the tree in step: a new window takes half the space of the focused one, to its right; a closed one gives its space to what was beside it; the activated window has the focus.
+The arrangement is a TatamiLayoutTree with a window in each leaf. I hear from the world when a window opens or closes and from each window when it is activated, and keep the tree in step: a new window takes half the space of the focused one; a closed one gives its space to what was beside it; the activated window has the focus.
+
+Which half. The focused window's space is divided across its longer side, so a wide one gets the new window to its right and a tall one below it, unless that would leave the two narrower than minimumWidth or shorter than minimumHeight and the other way would not. Pharo's tools do not say how narrow they can usefully be, so those two are mine to keep, and can be set.
 
 Holders. splitRight and splitBelow divide the focused window's space at once and put a TatamiHolder in the new half, focused. A window that opens fills a holder when there is one, the focused one first, and only otherwise takes half of the focused window. So a split shows where the next window will go, and several splits prepare places for several windows. Then I give every window the bounds the tree has for it.
 
@@ -35,6 +37,8 @@ Class {
 		'placeIsPending',
 		'dragged',
 		'preview',
+		'minimumWidth',
+		'minimumHeight',
 		'running'
 	],
 	#classInstVars : [
@@ -92,6 +96,30 @@ TatamiWindowManager class >> isRunning [
 ]
 
 { #category : 'settings' }
+TatamiWindowManager class >> minimumHeight [
+
+	^ self current minimumHeight
+]
+
+{ #category : 'settings' }
+TatamiWindowManager class >> minimumHeight: anInteger [
+
+	self current minimumHeight: anInteger
+]
+
+{ #category : 'settings' }
+TatamiWindowManager class >> minimumWidth [
+
+	^ self current minimumWidth
+]
+
+{ #category : 'settings' }
+TatamiWindowManager class >> minimumWidth: anInteger [
+
+	self current minimumWidth: anInteger
+]
+
+{ #category : 'settings' }
 TatamiWindowManager class >> settingsOn: aBuilder [
 	<systemsettings>
 	(aBuilder setting: #enabled)
@@ -99,7 +127,21 @@ TatamiWindowManager class >> settingsOn: aBuilder [
 		parent: #appearance;
 		default: false;
 		label: 'Tiling window manager';
-		description: 'Tatami places the windows side by side so that together they fill the world. Its keys are behind Ctrl-z: h j k l move the focus, w goes to the next window, | and _ split the focused window to the right or below and keep the place for the next window, H J K L move a border, Ctrl-o moves the windows round, Space arranges them by the next layout, x closes the focused window.'
+		description: 'Tatami places the windows side by side so that together they fill the world. Its keys are behind Ctrl-z: h j k l move the focus, w goes to the next window, | and _ split the focused window to the right or below and keep the place for the next window, H J K L move a border, Ctrl-o moves the windows round, Space arranges them by the next layout, x closes the focused window.'.
+	(aBuilder range: #minimumWidth)
+		target: self;
+		parent: #appearance;
+		default: 500;
+		label: 'Tiling: narrowest useful window';
+		description: 'A new window goes beside the focused one only if that leaves both at least this wide, in pixels. Otherwise it goes below.';
+		range: (100 to: 2000).
+	(aBuilder range: #minimumHeight)
+		target: self;
+		parent: #appearance;
+		default: 250;
+		label: 'Tiling: shortest useful window';
+		description: 'A new window goes below the focused one only if that leaves both at least this tall, in pixels. Otherwise it goes beside it.';
+		range: (80 to: 2000)
 ]
 
 { #category : 'running' }
@@ -138,11 +180,14 @@ TatamiWindowManager >> activateFocused [
 
 { #category : 'windows' }
 TatamiWindowManager >> adopt: aWindow [
-	"Take the window into the arrangement and focus it: in the place of a holder when there is one, and otherwise in half of the focused window's space, to its right."
+	"Take the window into the arrangement and focus it: in the place of a holder when there is one, and otherwise in half of the focused window's space, to its right or below it as directionForNewWindow says."
 
 	(tree leafOf: aWindow) ifNotNil: [ ^ self ].
 	tree := self holderToFill
-		        ifNil: [ tree splitRight: aWindow ]
+		        ifNil: [
+			        self directionForNewWindow = #topToBottom
+				        ifTrue: [ tree splitBelow: aWindow ]
+				        ifFalse: [ tree splitRight: aWindow ] ]
 		        ifNotNil: [ :leaf |
 			        leaf content delete.
 			        tree put: aWindow in: leaf ].
@@ -224,6 +269,25 @@ TatamiWindowManager >> closeFocused [
 	leaf content delete.
 	self show: (tree close: leaf).
 	self activateFocused
+]
+
+{ #category : 'windows' }
+TatamiWindowManager >> directionForNewWindow [
+	"How the focused window's space is divided for a new window: #leftToRight, with the new one to its right, or #topToBottom, with the new one below. Across the longer side when that leaves both halves large enough to use; else the other way when that does; else across the longer side."
+
+	| rectangle wide besideFits belowFits |
+	tree focus ifNil: [ ^ #leftToRight ].
+	rectangle := (tree rectanglesIn: self area) at: tree focus.
+	wide := rectangle width >= rectangle height.
+	besideFits := rectangle width / 2 >= self minimumWidth.
+	belowFits := rectangle height / 2 >= self minimumHeight.
+	(wide and: [ besideFits ]) ifTrue: [ ^ #leftToRight ].
+	(wide not and: [ belowFits ]) ifTrue: [ ^ #topToBottom ].
+	besideFits ifTrue: [ ^ #leftToRight ].
+	belowFits ifTrue: [ ^ #topToBottom ].
+	^ wide
+		  ifTrue: [ #leftToRight ]
+		  ifFalse: [ #topToBottom ]
 ]
 
 { #category : 'dragging' }
@@ -393,6 +457,32 @@ TatamiWindowManager >> manages: aWindow [
 	"Windows of my world, and not dialogs."
 
 	^ (aWindow isKindOf: DialogWindowMorph) not and: [ aWindow world == world ]
+]
+
+{ #category : 'accessing' }
+TatamiWindowManager >> minimumHeight [
+	"The least height, in pixels, at which a window is still of use."
+
+	^ minimumHeight ifNil: [ 250 ]
+]
+
+{ #category : 'accessing' }
+TatamiWindowManager >> minimumHeight: anInteger [
+
+	minimumHeight := anInteger
+]
+
+{ #category : 'accessing' }
+TatamiWindowManager >> minimumWidth [
+	"The least width, in pixels, at which a window is still of use."
+
+	^ minimumWidth ifNil: [ 500 ]
+]
+
+{ #category : 'accessing' }
+TatamiWindowManager >> minimumWidth: anInteger [
+
+	minimumWidth := anInteger
 ]
 
 { #category : 'resizing' }

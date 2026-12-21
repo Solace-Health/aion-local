@@ -115,6 +115,49 @@ TatamiWindowManagerTest >> testAKeyWithNoCommandEndsThePrefix [
 	self deny: manager focused identicalTo: one
 ]
 
+{ #category : 'tests - new windows' }
+TatamiWindowManagerTest >> testANewWindowGoesAcrossTheLongerSideWhenNeitherWayFits [
+
+	| one two |
+	manager minimumWidth: 600.
+	manager minimumHeight: 600.
+	one := self open: 'one'.
+	two := self open: 'two'.
+	self assert: one bounds equals: (0 @ 0 corner: 500 @ 800).
+	manager area: (0 @ 0 corner: 400 @ 800).
+	manager checkArea.
+	manager focusLeft.
+	self assert: manager directionForNewWindow equals: #topToBottom
+]
+
+{ #category : 'tests - new windows' }
+TatamiWindowManagerTest >> testANewWindowGoesBelowATallOne [
+
+	| one two three four |
+	one := self open: 'one'.
+	two := self open: 'two'.
+	self assert: two bounds equals: (500 @ 0 corner: 1000 @ 800).
+	three := self open: 'three'.
+	self assert: two bounds equals: (500 @ 0 corner: 1000 @ 400).
+	self assert: three bounds equals: (500 @ 400 corner: 1000 @ 800).
+	manager minimumWidth: 200.
+	four := self open: 'four'.
+	self assert: three bounds equals: (500 @ 400 corner: 750 @ 800).
+	self assert: four bounds equals: (750 @ 400 corner: 1000 @ 800).
+	self assert: one bounds equals: (0 @ 0 corner: 500 @ 800)
+]
+
+{ #category : 'tests - new windows' }
+TatamiWindowManagerTest >> testANewWindowGoesBelowWhenBesideWouldBeTooNarrow [
+
+	| one two |
+	manager minimumWidth: 600.
+	one := self open: 'one'.
+	two := self open: 'two'.
+	self assert: one bounds equals: (0 @ 0 corner: 1000 @ 400).
+	self assert: two bounds equals: (0 @ 400 corner: 1000 @ 800)
+]
+
 { #category : 'tests - by hand' }
 TatamiWindowManagerTest >> testAWindowDraggedByItsTitleLeavesTheBordersAlone [
 
@@ -417,7 +460,7 @@ TatamiWindowManagerTest >> testKeysNextLayout [
 	one := self open: 'one'.
 	two := self open: 'two'.
 	three := self open: 'three'.
-	self assert: three bounds equals: (750 @ 0 corner: 1000 @ 800).
+	self assert: three bounds equals: (500 @ 400 corner: 1000 @ 800).
 	self prefix; press: Character space.
 	self assert: manager strategy class equals: TatamiMainAndStackStrategy.
 	self assert: one bounds equals: (0 @ 0 corner: 500 @ 800).
@@ -529,8 +572,7 @@ TatamiWindowManagerTest >> testSettingStartsAndStops [
 
 	| tree setting |
 	tree := SettingTree new acceptableKeywords: #( #systemsettings ).
-	setting := (tree nodeList detect: [ :each | each settingDeclaration target == TatamiWindowManager ]) settingDeclaration.
-	self assert: setting label equals: 'Tiling window manager'.
+	setting := (tree nodeList detect: [ :each | each settingDeclaration target == TatamiWindowManager and: [ each settingDeclaration label = 'Tiling window manager' ] ]) settingDeclaration.
 	manager stop.
 	setting realValue: true.
 	self assert: manager isRunning.
@@ -610,6 +652,18 @@ TatamiWindowManagerTest >> testThePrefixGivesTheKeyboardBack [
 	self assert: (self currentWorld submorphs noneSatisfy: [ :each | each isKindOf: TatamiPrefix ]).
 	self currentWorld activeHand releaseKeyboardFocus.
 	holder delete
+]
+
+{ #category : 'tests - settings' }
+TatamiWindowManagerTest >> testTheSizesOfUseAreSettings [
+
+	| tree labels |
+	tree := SettingTree new acceptableKeywords: #( #systemsettings ).
+	labels := (tree nodeList select: [ :each | each settingDeclaration target == TatamiWindowManager ]) collect: [ :each | each settingDeclaration label ].
+	self assert: (labels includes: 'Tiling: narrowest useful window').
+	self assert: (labels includes: 'Tiling: shortest useful window').
+	self assert: manager minimumWidth equals: 500.
+	self assert: manager minimumHeight equals: 250
 ]
 
 { #category : 'tests - panes' }

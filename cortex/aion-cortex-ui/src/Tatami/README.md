@@ -49,7 +49,11 @@ the rest stacked beside it, columns, and rows.
   the focus. The next window that opens fills it. Several splits prepare
   places for several windows.
 - With no holder to fill, a new window takes half the space of the focused
-  window, to its right.
+  window, divided across its longer side: to the right of a wide window, below
+  a tall one. If that would leave the two narrower or shorter than is of use,
+  and the other way would not, it goes the other way. The two sizes are
+  settings, 500 wide and 250 tall to start with, because Pharo's tools do not
+  say how small they can usefully be.
 - A closed window gives its space to what was beside it.
 - The focus moves to the window on the left, right, above or below, or to the
   next in order, and follows whichever window is activated by a click.
