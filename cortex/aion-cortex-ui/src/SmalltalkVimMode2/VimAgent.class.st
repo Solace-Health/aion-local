@@ -5,7 +5,7 @@ The cursor shows the mode: a bar in insert mode, a block in the others. RubCurso
 
 There is one of me for each editor, kept on my class side in a table that lets go of an editor once nothing else holds it. The editor classes belong to Pharo and have no variable to keep me in.
 
-Vim keys are on for every code editor while I am enabled, which I am unless told otherwise:
+Vim keys are on for every code editor while I am enabled, which I am unless told otherwise. The switch is in the Settings Browser, under the Rubric editor, as Vim keys. In code it is:
 
 	VimAgent disable.
 	VimAgent enable.
@@ -40,6 +40,21 @@ VimAgent class >> enable [
 	self showModeInEveryEditor
 ]
 
+{ #category : 'settings' }
+VimAgent class >> enabled [
+	"For the Settings Browser, which reads and writes a setting through a pair of accessors."
+
+	^ self isEnabled
+]
+
+{ #category : 'settings' }
+VimAgent class >> enabled: aBoolean [
+
+	aBoolean
+		ifTrue: [ self enable ]
+		ifFalse: [ self disable ]
+]
+
 { #category : 'accessing' }
 VimAgent class >> for: anEditor [
 	"The agent of this editor, made the first time it is asked for."
@@ -53,6 +68,17 @@ VimAgent class >> for: anEditor [
 VimAgent class >> isEnabled [
 
 	^ enabled ifNil: [ true ]
+]
+
+{ #category : 'settings' }
+VimAgent class >> settingsOn: aBuilder [
+	<systemsettings>
+	(aBuilder setting: #enabled)
+		target: self;
+		parent: #RubricEditor;
+		default: true;
+		label: 'Vim keys';
+		description: 'Vim keys in the code editors: the Playground, the System Browser and the Debugger. An editor starts in normal mode; the cursor is a block there and a bar in insert mode, and a label in the corner of the editor names the mode.'
 ]
 
 { #category : 'displaying' }

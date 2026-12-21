@@ -444,6 +444,33 @@ VimModeTest >> testReplace [
 	self assertKeys: 'RZ' from: 5 give: 'one Z|wo three\four.five six\  seven\\last'
 ]
 
+{ #category : 'tests - settings' }
+VimModeTest >> testSettingIsInTheSettingsBrowser [
+
+	| tree node |
+	tree := SettingTree new acceptableKeywords: #( #systemsettings ).
+	node := tree nodeList
+		        detect: [ :each | each settingDeclaration target == VimAgent ]
+		        ifNone: [ nil ].
+	self assert: node isNotNil.
+	self assert: node settingDeclaration label equals: 'Vim keys'.
+	self assert: node parentName equals: #RubricEditor
+]
+
+{ #category : 'tests - settings' }
+VimModeTest >> testSettingTurnsTheKeysOffAndOn [
+
+	| tree setting |
+	tree := SettingTree new acceptableKeywords: #( #systemsettings ).
+	setting := (tree nodeList detect: [ :each | each settingDeclaration target == VimAgent ]) settingDeclaration.
+	setting realValue: false.
+	self deny: VimAgent isEnabled.
+	self assertKeys: 'x' from: 5 give: 'one x|two three\four.five six\  seven\\last'.
+	setting realValue: true.
+	self assert: VimAgent isEnabled.
+	self assertKeys: 'x' from: 5 give: 'one |wo three\four.five six\  seven\\last'
+]
+
 { #category : 'tests - undo' }
 VimModeTest >> testUndo [
 

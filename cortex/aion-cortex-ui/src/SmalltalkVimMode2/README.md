@@ -41,8 +41,9 @@ How it hooks into the editor, rewritten for Pharo 14:
   original took both in `dispatch:`, which Pharo no longer calls for typed
   characters. `keystroke:` replaces a method Rubric defines in that class; the
   other two extension methods add to the class without replacing anything.
-- `VimAgent disable` and `VimAgent enable` turn the keys off and on for every
-  editor. They are on when the package is loaded, and an editor starts in
+- The keys are turned off and on for every editor in the Settings Browser,
+  under the Rubric editor, as "Vim keys", or in code with `VimAgent disable`
+  and `VimAgent enable`. They are on when the package is loaded, and an editor starts in
   normal mode, as in the original.
 - Nothing is written to the Transcript.
 
