@@ -37,3 +37,14 @@ GenieServer >> returnError: anError by: resultDict [
 	resultDict at: 'error' put: errorInfo.
 	^ resultDict
 ]
+
+{ #category : '*GenieForPharo14' }
+GenieServer class >> startUp: isImageStarting [
+	"Replaces the method in Genie, which starts the server every time the image starts. Here it stays stopped when the image is started without a window, as it is to run a script or the tests. Such a start is not for an agent to work in, and would take the port from an image that is. The rest is Genie's."
+
+	isImageStarting ifFalse: [ ^ self ].
+	current ifNotNil: [ current stop ].
+	current := nil.
+	Smalltalk isInteractive ifFalse: [ ^ self ].
+	Smalltalk session addDeferredStartupAction: [ self current ]
+]
