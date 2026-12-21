@@ -186,6 +186,13 @@ VimAbstractMode >> insertMode [
  ^ self class insertMode
 ]
 
+{ #category : 'displaying' }
+VimAbstractMode >> label [
+	"My name, as VimModeLabel shows it."
+
+	^ self subclassResponsibility
+]
+
 { #category : 'commands' }
 VimAbstractMode >> lastEndOfLineIndex: characterIndex [
  | index |
@@ -220,6 +227,13 @@ VimAbstractMode >> noop: aKeyboardEvent [
 { #category : 'accessing' }
 VimAbstractMode >> normalMode [
  ^ self class normalMode
+]
+
+{ #category : 'displaying' }
+VimAbstractMode >> pending [
+	"The count and the keys typed so far of a command that is not finished. Only normal mode has such commands."
+
+	^ ''
 ]
 
 { #category : 'vim-mode' }

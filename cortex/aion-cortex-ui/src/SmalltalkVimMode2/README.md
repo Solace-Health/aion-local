@@ -1,7 +1,8 @@
 # SmalltalkVimMode2
 
 Vim keys for the code editors of Pharo: the Playground, the System Browser and
-the Debugger. The shape of the cursor shows the mode.
+the Debugger. The shape of the cursor shows the mode, and a label in the corner of
+the editor names it.
 
 ## Where this code comes from
 
@@ -50,6 +51,10 @@ Showing the mode, which the original did not do:
 - The cursor is a bar in insert mode and a block over the next character in
   the other modes. `RubCursor>>updateBounds` draws it, and replaces a method
   Rubric defines in that class.
+- A label in the bottom right corner of the editor names the mode, followed
+  by the count and the keys of a command that is not finished: `NORMAL`,
+  `NORMAL 3d`, `INSERT`, `VISUAL LINE`. It is the class `VimModeLabel`, which
+  is new here, and it appears once a key is typed or the editor is clicked.
 
 Keys that were wrong and are fixed:
 
@@ -87,7 +92,8 @@ Keys that were wrong and are fixed:
 The tests type into an editor that is in no window, with key events they make
 themselves. Keys as a real keyboard sends them through a window have not been
 tried: Escape, `Ctrl-r`, the keys that need Shift, how code completion
-behaves while a command is typed, and how the block cursor looks.
+behaves while a command is typed, and how the block cursor and the
+label look.
 
 ## Keys
 

@@ -593,6 +593,12 @@ VimNormalMode >> isBlankLine [
  ^ (line select: isSeparator) size = 0
 ]
 
+{ #category : 'displaying' }
+VimNormalMode >> label [
+
+	^ 'NORMAL'
+]
+
 { #category : 'default-mode' }
 VimNormalMode >> pasteText: aKeyboardEvent [
 	| text pasteLines paste pasteCR |
@@ -622,6 +628,12 @@ VimNormalMode >> pasteText: aKeyboardEvent [
 	  ifTrue: pasteLines
 		 ifFalse: paste.
 	^ self normalMode.
+]
+
+{ #category : 'displaying' }
+VimNormalMode >> pending [
+
+	^ times , keymap pendingKeys
 ]
 
 { #category : 'default-mode' }

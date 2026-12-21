@@ -16,3 +16,9 @@ VimInsertMode >> handleKey: key event: aKeyboardEvent for: anEditor [
 
 	^ self
 ]
+
+{ #category : 'displaying' }
+VimInsertMode >> label [
+
+	^ 'INSERT'
+]

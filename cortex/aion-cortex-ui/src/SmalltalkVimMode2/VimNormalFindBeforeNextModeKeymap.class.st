@@ -21,3 +21,9 @@ VimNormalFindBeforeNextModeKeymap >> keymap [
 	assocs do: [ :x | cmdMap at: x key put: x value ].
 	^ cmdMap
 ]
+
+{ #category : 'displaying' }
+VimNormalFindBeforeNextModeKeymap >> pendingKeys [
+
+	^ 't'
+]

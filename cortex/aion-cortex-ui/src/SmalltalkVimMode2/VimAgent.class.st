@@ -1,7 +1,7 @@
 "
 I hold the vim mode one editor is in. The editor hands me each key; I pass it to the current mode and keep the mode it answers. Escape always brings back normal mode and drops the selection.
 
-The cursor shows the mode: a bar in insert mode, a block in the others. RubCursor>>updateBounds draws it and asks the editor, which asks me.
+The cursor shows the mode: a bar in insert mode, a block in the others. RubCursor>>updateBounds draws it and asks the editor, which asks me. A VimModeLabel in the corner of the editor names the mode, and asks me too.
 
 There is one of me for each editor, kept on my class side in a table that lets go of an editor once nothing else holds it. The editor classes belong to Pharo and have no variable to keep me in.
 
@@ -100,6 +100,17 @@ VimAgent >> isNormalMode [
 	^ self mode isKindOf: VimNormalMode
 ]
 
+{ #category : 'displaying' }
+VimAgent >> label [
+	"What VimModeLabel shows: the mode, then the count and keys of a command that is not finished."
+
+	| pending |
+	pending := self mode pending.
+	^ pending isEmpty
+		  ifTrue: [ self mode label ]
+		  ifFalse: [ self mode label , ' ' , pending ]
+]
+
 { #category : 'accessing' }
 VimAgent >> mode [
 	"An editor starts in normal mode."
@@ -115,7 +126,13 @@ VimAgent >> mode: aMode [
 
 { #category : 'displaying' }
 VimAgent >> showModeIn: anEditor [
-	"The cursor has the shape of the mode. It reshapes itself when it moves; this is for a mode that changes while it stays where it is."
+	"The cursor has the shape of the mode, and a label names it. The cursor reshapes itself when it moves; this is for a mode that changes while the cursor stays where it is. An editor that is not in a scrolled editor has nowhere to put a label and gets none."
 
-	anEditor textArea cursor ifNotNil: [ :cursor | cursor updateBounds ]
+	| textArea |
+	textArea := anEditor textArea.
+	textArea cursor ifNotNil: [ :cursor | cursor updateBounds ].
+	(textArea ownerThatIsA: RubScrolledTextMorph) ifNotNil: [ :scrolled |
+		self class isEnabled
+			ifTrue: [ (scrolled withRulerNamed: VimModeLabel key; rulerNamed: VimModeLabel key) changed ]
+			ifFalse: [ scrolled withoutRulerNamed: VimModeLabel key ] ]
 ]

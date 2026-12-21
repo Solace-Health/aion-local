@@ -420,6 +420,12 @@ VimVisualCharMode >> isAbove [
  ^ (editor startIndex) < markIndex
 ]
 
+{ #category : 'displaying' }
+VimVisualCharMode >> label [
+
+	^ 'VISUAL'
+]
+
 { #category : 'commands' }
 VimVisualCharMode >> lengthBetweenLastCrAndStartIndex [
 | lastCrIndex |

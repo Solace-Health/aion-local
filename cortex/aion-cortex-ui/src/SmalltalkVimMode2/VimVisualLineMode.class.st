@@ -42,6 +42,12 @@ VimVisualLineMode >> initialize [
  keys := ''.
 ]
 
+{ #category : 'displaying' }
+VimVisualLineMode >> label [
+
+	^ 'VISUAL LINE'
+]
+
 { #category : 'as yet unclassified' }
 VimVisualLineMode >> lineModeMarkBufferBegin: aKeyboardEvent [
  | begin end |

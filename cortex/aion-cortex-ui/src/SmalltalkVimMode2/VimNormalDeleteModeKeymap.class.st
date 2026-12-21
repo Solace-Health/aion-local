@@ -26,3 +26,9 @@ VimNormalDeleteModeKeymap >> keymap [
 	assocs do: [ :x | cmdMap at: x key put: x value ].
 	^ cmdMap
 ]
+
+{ #category : 'displaying' }
+VimNormalDeleteModeKeymap >> pendingKeys [
+
+	^ 'd'
+]

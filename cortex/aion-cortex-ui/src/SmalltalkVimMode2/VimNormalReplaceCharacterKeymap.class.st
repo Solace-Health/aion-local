@@ -20,3 +20,9 @@ VimNormalReplaceCharacterKeymap >> keymap [
 	assocs do: [ :x | cmdMap at: x key put: x value ].
 	^ cmdMap
 ]
+
+{ #category : 'displaying' }
+VimNormalReplaceCharacterKeymap >> pendingKeys [
+
+	^ 'r'
+]

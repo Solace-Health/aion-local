@@ -14,3 +14,10 @@ Class {
 VimKeymap >> keymap [
 	self subclassResponsibility
 ]
+
+{ #category : 'displaying' }
+VimKeymap >> pendingKeys [
+	"The keys that were typed to bring me into use. None for the table a mode starts with."
+
+	^ ''
+]

@@ -94,6 +94,21 @@ VimModeTest >> startAt: index [
 ]
 
 { #category : 'running' }
+VimModeTest >> startInScrolledEditorAt: index [
+	"An editor as the tools have it, inside a scrolled editor, which is where the label goes."
+
+	| scrolled |
+	scrolled := RubScrolledTextMorph new.
+	scrolled beForSmalltalkCode.
+	scrolled extent: 400 @ 200.
+	scrolled setText: self text.
+	area := scrolled textArea.
+	editor := area editor.
+	editor selectAt: index.
+	^ scrolled
+]
+
+{ #category : 'running' }
 VimModeTest >> tearDown [
 
 	Clipboard clipboardText: savedClipboard.
@@ -310,6 +325,63 @@ VimModeTest >> testInsert [
 	self assertKeys: 'Aab' from: 5 give: 'one two threeab|\four.five six\  seven\\last'
 ]
 
+{ #category : 'tests - label' }
+VimModeTest >> testLabelGoesWhenDisabled [
+
+	| scrolled |
+	scrolled := self startInScrolledEditorAt: 5.
+	self type: 'l'.
+	self assert: (scrolled hasRulerNamed: #vimMode).
+	VimAgent disable.
+	self deny: (scrolled hasRulerNamed: #vimMode)
+]
+
+{ #category : 'tests - label' }
+VimModeTest >> testLabelIsInTheBottomRightCorner [
+
+	| scrolled label |
+	scrolled := self startInScrolledEditorAt: 5.
+	self type: 'l'.
+	label := scrolled rulerNamed: #vimMode.
+	self assert: label bounds right equals: scrolled scrollBounds right.
+	self assert: label bounds bottom equals: scrolled scrollBounds bottom.
+	self assert: label height < 30
+]
+
+{ #category : 'tests - label' }
+VimModeTest >> testLabelNamesTheMode [
+
+	| scrolled label |
+	scrolled := self startInScrolledEditorAt: 5.
+	self type: 'l'.
+	label := scrolled rulerNamed: #vimMode.
+	self assert: label label equals: 'NORMAL'.
+	self type: 'i'.
+	self assert: label label equals: 'INSERT'.
+	self escape.
+	self assert: label label equals: 'NORMAL'.
+	self type: 'V'.
+	self assert: label label equals: 'VISUAL LINE'
+]
+
+{ #category : 'tests - label' }
+VimModeTest >> testLabelShowsTheUnfinishedCommand [
+
+	| scrolled label |
+	scrolled := self startInScrolledEditorAt: 5.
+	self type: '3'.
+	label := scrolled rulerNamed: #vimMode.
+	self assert: label label equals: 'NORMAL 3'.
+	self type: 'd'.
+	self assert: label label equals: 'NORMAL 3d'.
+	self type: 'd'.
+	self assert: label label equals: 'NORMAL'.
+	self type: 'g'.
+	self assert: label label equals: 'NORMAL g'.
+	self escape.
+	self assert: label label equals: 'NORMAL'
+]
+
 { #category : 'tests - motion' }
 VimModeTest >> testLeftRightUpDown [
 
@@ -339,6 +411,14 @@ VimModeTest >> testLineEndsNonBlank [
 	self assertKeys: '^' from: 34 moveTo: 31.
 	self assertKeys: 'g_' from: 5 moveTo: 14.
 	self assertKeys: 'g_' from: 29 moveTo: 36
+]
+
+{ #category : 'tests - label' }
+VimModeTest >> testNoLabelWithoutAScrolledEditor [
+
+	self startAt: 5.
+	self type: 'l'.
+	self assert: (area ownerThatIsA: RubScrolledTextMorph) isNil
 ]
 
 { #category : 'tests - insert' }
