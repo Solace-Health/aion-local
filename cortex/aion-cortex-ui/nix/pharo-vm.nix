@@ -61,6 +61,11 @@ stdenv.mkDerivation (finalAttrs: {
     "-DGENERATE_VMMAKER=OFF"
     "-DVERSION_UPDATE_FROM_GIT=OFF"
     "-DBUILD_IS_RELEASE=ON"
+    # The VM tells the image to open its window unless started with --headless,
+    # as the VM the Pharo project ships does. Without this no window opens.
+    # The value is pasted into a C header and tested with #if, so it has to be
+    # 1: ON would be an undefined name there and read as zero.
+    "-DALWAYS_INTERACTIVE=1"
     # Off, or CMake downloads prebuilt copies of every dependency.
     "-DBUILD_BUNDLE=OFF"
   ];
