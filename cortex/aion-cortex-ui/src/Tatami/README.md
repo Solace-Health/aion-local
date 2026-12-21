@@ -33,6 +33,13 @@ the Settings Browser, as "Tiling window manager", or with
 | `Ctrl-o` | the windows move round; the focus stays in its place |
 | `Space` | arrange by the next layout |
 | `x` | close the focused window |
+| `c` | a new workspace |
+| `1` to `9` | the workspace of that number |
+| `>` | the next workspace |
+| `<` `;` | the workspace last shown |
+| `,` | name the workspace |
+| `W` | the list of workspaces |
+| `Shift-1` to `Shift-9` | send the focused window to that workspace |
 
 Only `Ctrl-z` is a shortcut to Pharo. It hands the next key to Tatami, which
 lets Shift and Ctrl go by: Pharo's own matching of a two-key shortcut counts
@@ -71,6 +78,12 @@ the rest stacked beside it, columns, and rows.
 - A window that changes its own size or place, as some tools do when they
   open, is put back.
 - Dialogs are left alone and float over the rest.
+- There are several workspaces, each an arrangement of its own, and one is
+  shown. The windows of the others are hidden and out of the taskbar. A new
+  window joins the one shown. The first is always there; another goes when it
+  is left with nothing in it. The left end of the taskbar says which is shown,
+  by number and by name when it has one, and a click there opens the list,
+  with the keys of each entry beside it.
 
 Tiling can be switched. With `autoTile: true`, the start, windows are placed
 whenever one opens or closes. With `autoTile: false` Tatami still knows the
@@ -106,7 +119,7 @@ filled when it cannot.
 ## What is not there yet
 
 - Showing one window alone for a while and putting the rest back.
-- More than one arrangement to switch between, and saved arrangements.
+- Saved arrangements.
 - Minimized windows keep their place in the tree.
 - A window cannot be smaller than 100 by 80, which Pharo enforces, so a world
   with many windows overflows instead of shrinking them further.

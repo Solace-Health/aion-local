@@ -11,6 +11,8 @@ The arrangement is a TatamiLayoutTree with a window in each leaf. I hear from th
 
 Which half. The focused window's space is divided across its longer side, so a wide one gets the new window to its right and a tall one below it, unless that would leave the two narrower than minimumWidth or shorter than minimumHeight and the other way would not. Pharo's tools do not say how narrow they can usefully be, so those two are mine to keep, and can be set.
 
+Workspaces. I keep several arrangements, each a TatamiWorkspace, and show one. The windows of the others are hidden and out of the taskbar. A new window joins the one shown. The first is always there; another goes when it is left with nothing in it. A TatamiWorkspaceButton at the left end of the taskbar says which is shown and opens the list. Activating a hidden window shows its workspace.
+
 Holders. splitRight and splitBelow divide the focused window's space at once and put a TatamiHolder in the new half, focused. A window that opens fills a holder when there is one, the focused one first, and only otherwise takes half of the focused window. So a split shows where the next window will go, and several splits prepare places for several windows. Then I give every window the bounds the tree has for it.
 
 Dialogs are left alone. They are for answering and going away, and float over the rest.
@@ -39,6 +41,10 @@ Class {
 		'preview',
 		'minimumWidth',
 		'minimumHeight',
+		'workspaces',
+		'workspace',
+		'lastWorkspace',
+		'button',
 		'running'
 	],
 	#classInstVars : [
@@ -178,6 +184,20 @@ TatamiWindowManager >> activateFocused [
 	self showFocus
 ]
 
+{ #category : 'private' }
+TatamiWindowManager >> add: aString selector: aSelector arguments: anArray keys: aCommand to: aMenu [
+	"An entry of the menu, with the keys of the command beside it as TatamiKeys has them."
+
+	| item |
+	item := aMenu
+		        add: aString
+		        target: self
+		        selector: aSelector
+		        argumentList: anArray.
+	(TatamiKeys keyTextFor: aCommand) ifNotNil: [ :text | item keyText: text ].
+	^ item
+]
+
 { #category : 'windows' }
 TatamiWindowManager >> adopt: aWindow [
 	"Take the window into the arrangement and focus it: in the place of a holder when there is one, and otherwise in half of the focused window's space, to its right or below it as directionForNewWindow says."
@@ -231,6 +251,13 @@ TatamiWindowManager >> borderStep [
 	^ 1 / 10
 ]
 
+{ #category : 'workspaces' }
+TatamiWindowManager >> button [
+	"What shows the workspace at the left end of the taskbar, or nil when there is no taskbar or I am not running."
+
+	^ button
+]
+
 { #category : 'tiling' }
 TatamiWindowManager >> checkArea [
 	"Place the windows again when the space they fill is not what it was, and look again shortly."
@@ -239,7 +266,8 @@ TatamiWindowManager >> checkArea [
 	now := self area.
 	now = lastArea ifFalse: [
 		lastArea := now.
-		autoTile ifTrue: [ self place ] ].
+		autoTile ifTrue: [ self place ].
+		self updateButton ].
 	self watchArea
 ]
 
@@ -268,7 +296,31 @@ TatamiWindowManager >> closeFocused [
 	(self isHolder: leaf content) ifFalse: [ ^ leaf content delete ].
 	leaf content delete.
 	self show: (tree close: leaf).
-	self activateFocused
+	self activateFocused.
+	self leaveWorkspaceIfEmpty
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> closedWhileHidden: aWindow [
+	"A window of a workspace that is not shown was closed. Closing a window makes Pharo activate another, which may be one of another workspace, so that the workspace of the closed window is already not the one shown when I hear of the closing. A workspace left with nothing goes, as it would have had it been shown."
+
+	self workspaces copy do: [ :each |
+		each == self workspace ifFalse: [
+			(each tree leafOf: aWindow) ifNotNil: [ :leaf |
+				aWindow announcer unsubscribe: self.
+				each tree: (each tree close: leaf).
+				(each tree isEmpty and: [ each ~~ self workspaces first ]) ifTrue: [
+					self workspaces remove: each.
+					lastWorkspace == each ifTrue: [ lastWorkspace := nil ].
+					self updateButton ] ] ] ]
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> conceal: aWindowOrHolder [
+	"Out of sight, and out of the taskbar."
+
+	(self isHolder: aWindowOrHolder) ifFalse: [ aWindowOrHolder setProperty: #noTaskbarTask toValue: true ].
+	aWindowOrHolder hide
 ]
 
 { #category : 'windows' }
@@ -452,6 +504,25 @@ TatamiWindowManager >> isRunning [
 	^ running
 ]
 
+{ #category : 'workspaces' }
+TatamiWindowManager >> labelOf: aWorkspace [
+	"Its number, and its name when it has one."
+
+	| number |
+	number := (self workspaces indexOf: aWorkspace) printString.
+	^ aWorkspace hasName
+		  ifTrue: [ number , ': ' , aWorkspace name ]
+		  ifFalse: [ number ]
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> leaveWorkspaceIfEmpty [
+	"A workspace with nothing left in it goes, and the one last shown comes up. The first one stays."
+
+	(tree isEmpty and: [ self workspace ~~ self workspaces first ]) ifTrue: [
+		self switchTo: (lastWorkspace ifNil: [ self workspaces first ]) ]
+]
+
 { #category : 'testing' }
 TatamiWindowManager >> manages: aWindow [
 	"Windows of my world, and not dialogs."
@@ -516,12 +587,53 @@ TatamiWindowManager >> moveFocus: aTree [
 	self activateFocused
 ]
 
+{ #category : 'workspaces' }
+TatamiWindowManager >> moveFocusedToWorkspace: anInteger [
+	"Send the focused window or holder to the workspace of that number, where it goes to the right of what has the focus there."
+
+	| target leaf content |
+	(anInteger between: 1 and: self workspaces size) ifFalse: [ ^ self ].
+	target := self workspaces at: anInteger.
+	leaf := tree focus.
+	(leaf isNil or: [ target == self workspace ]) ifTrue: [ ^ self ].
+	content := leaf content.
+	tree := tree close: leaf.
+	target tree: (target tree add: content).
+	self conceal: content.
+	self place.
+	self activateFocused.
+	self refreshTaskbar
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> nameWorkspace: aString [
+
+	self workspace name: aString.
+	self updateButton
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> newWorkspace [
+	"A workspace with nothing in it yet, shown."
+
+	| new |
+	new := TatamiWorkspace new.
+	self workspaces add: new.
+	self switchTo: new
+]
+
 { #category : 'tiling' }
 TatamiWindowManager >> nextLayout [
 	"Arrange everything with the strategy that comes after mine in turn, and keep it as mine."
 
 	strategy := TatamiLayoutStrategy after: self strategy.
 	self retile
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> nextWorkspace [
+
+	self switchTo: (self workspaces atWrap: self workspaceNumber + 1)
 ]
 
 { #category : 'dragging' }
@@ -580,6 +692,38 @@ TatamiWindowManager >> previewRectangleFor: aTarget [
 	^ rectangle
 ]
 
+{ #category : 'workspaces' }
+TatamiWindowManager >> previousWorkspace [
+	"The workspace that was shown before this one."
+
+	lastWorkspace ifNotNil: [ :previous | self switchTo: previous ]
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> refreshTaskbar [
+
+	self taskbar ifNotNil: [ :taskbar | taskbar updateTasks ]
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> removeButton [
+
+	button ifNotNil: [
+		button delete.
+		button := nil ].
+	self taskbar ifNotNil: [ :taskbar |
+		taskbar layoutInset: 2.
+		taskbar layoutChanged ]
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> renameWorkspace [
+	"Ask for a name for the workspace shown."
+
+	(UIManager default request: 'Name of workspace ' , self workspaceNumber printString initialAnswer: (self workspace name ifNil: [ '' ])) ifNotNil: [ :answer |
+		self nameWorkspace: answer ]
+]
+
 { #category : 'windows' }
 TatamiWindowManager >> reshaped: aWindow byHand: aBoolean [
 	"The window is not where the tree has it. Not by hand, it is put back. By hand and the same size as before, it is being dragged somewhere. By hand and another size, each edge that was dragged moves the border on that side, and the windows are placed to match."
@@ -610,6 +754,14 @@ TatamiWindowManager >> retile [
 	"Arrange everything anew with my strategy and place it, once."
 
 	self show: (tree tiledBy: self strategy)
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> reveal: aWindowOrHolder [
+	"In sight again, and back in the taskbar."
+
+	aWindowOrHolder removeProperty: #noTaskbarTask.
+	aWindowOrHolder show
 ]
 
 { #category : 'swapping' }
@@ -656,6 +808,15 @@ TatamiWindowManager >> showPreviewAt: aPoint [
 	preview bounds: (self previewRectangleFor: target) rounded
 ]
 
+{ #category : 'workspaces' }
+TatamiWindowManager >> showWorkspaceMenu [
+	"The list of workspaces, to choose from."
+
+	^ self workspaceMenu
+		  popUpInWorld: world;
+		  yourself
+]
+
 { #category : 'windows' }
 TatamiWindowManager >> splitBelow [
 	"Divide the focused window's space top to bottom. The lower half holds a place for the next window, and has the focus."
@@ -693,6 +854,7 @@ TatamiWindowManager >> start [
 		when: WindowOpened send: #windowOpened: to: self;
 		when: WindowClosed send: #windowClosed: to: self.
 	self watchArea.
+	self updateButton.
 	autoTile ifTrue: [
 		self retile.
 		self placeLater ]
@@ -700,7 +862,7 @@ TatamiWindowManager >> start [
 
 { #category : 'running' }
 TatamiWindowManager >> stop [
-	"Leave the windows where they are, and to themselves. The holders go."
+	"Leave the windows where they are, and to themselves, those of every workspace shown again. The holders go."
 
 	running ifFalse: [ ^ self ].
 	running := false.
@@ -709,9 +871,27 @@ TatamiWindowManager >> stop [
 	dragged := nil.
 	self hidePreview.
 	world announcer unsubscribe: self.
-	self windows do: [ :each | each announcer unsubscribe: self ].
-	self holders do: [ :each | each delete ].
-	tree := TatamiLayoutTree new
+	self storeTree.
+	self workspaces do: [ :each |
+		each tree contents do: [ :content |
+			(self isHolder: content)
+				ifTrue: [ content delete ]
+				ifFalse: [
+					content announcer unsubscribe: self.
+					self reveal: content ] ] ].
+	workspaces := nil.
+	workspace := nil.
+	lastWorkspace := nil.
+	tree := TatamiLayoutTree new.
+	self removeButton.
+	self refreshTaskbar
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> storeTree [
+	"The workspace shown gets the tree I have been working on."
+
+	self workspace tree: tree
 ]
 
 { #category : 'tiling' }
@@ -750,10 +930,65 @@ TatamiWindowManager >> swapUp [
 	self show: tree swapUp
 ]
 
+{ #category : 'workspaces' }
+TatamiWindowManager >> switchTo: aWorkspace [
+	"Show the workspace: hide what the one shown has, show what this one has, in its places. The one left goes if it has nothing in it and is not the first."
+
+	| old |
+	(aWorkspace ~~ self workspace and: [ self workspaces includes: aWorkspace ]) ifFalse: [ ^ self ].
+	old := self workspace.
+	self storeTree.
+	old tree contents do: [ :each | self conceal: each ].
+	lastWorkspace := old.
+	workspace := aWorkspace.
+	tree := aWorkspace tree.
+	tree contents do: [ :each | self reveal: each ].
+	(old tree isEmpty and: [ old ~~ self workspaces first ]) ifTrue: [
+		self workspaces remove: old.
+		lastWorkspace := nil ].
+	self place.
+	tree isEmpty
+		ifTrue: [ world activeHand ifNotNil: [ :hand | hand releaseKeyboardFocus ] ]
+		ifFalse: [ self activateFocused ].
+	self refreshTaskbar.
+	self updateButton
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> taskbar [
+
+	^ world submorphs
+		  detect: [ :each | each isKindOf: TaskbarMorph ]
+		  ifNone: [ nil ]
+]
+
 { #category : 'accessing' }
 TatamiWindowManager >> tree [
 
 	^ tree
+]
+
+{ #category : 'private' }
+TatamiWindowManager >> updateButton [
+	"Say which workspace is shown at the left end of the taskbar, which leaves room for it there."
+
+	| taskbar |
+	taskbar := self taskbar.
+	(taskbar isNil or: [ running not ]) ifTrue: [ ^ self ].
+	button ifNil: [
+		button := TatamiWorkspaceButton new
+			          manager: self;
+			          yourself.
+		button color: button theme textColor.
+		world addMorphFront: button ].
+	button contents: (self labelOf: self workspace).
+	button position: taskbar left + 8 @ (taskbar top + (taskbar height - button height // 2)).
+	taskbar layoutInset: (Margin
+			 left: button width + 18
+			 top: 2
+			 right: 2
+			 bottom: 2).
+	taskbar layoutChanged
 ]
 
 { #category : 'private' }
@@ -783,10 +1018,16 @@ TatamiWindowManager >> watchDrag [
 
 { #category : 'announcements' }
 TatamiWindowManager >> windowActivated: anAnnouncement [
+	"The activated window has the focus. One that is hidden in another workspace brings that workspace up."
 
-	(tree leafOf: anAnnouncement window) ifNotNil: [ :leaf |
-		tree := tree focus: leaf.
-		self showFocus ]
+	| window |
+	window := anAnnouncement window.
+	(tree leafOf: window) ifNil: [
+		(self workspaceOf: window)
+			ifNil: [ ^ self ]
+			ifNotNil: [ :found | self switchTo: found ] ].
+	tree := tree focus: (tree leafOf: window).
+	self showFocus
 ]
 
 { #category : 'announcements' }
@@ -794,10 +1035,11 @@ TatamiWindowManager >> windowClosed: anAnnouncement [
 
 	| leaf |
 	leaf := tree leafOf: anAnnouncement window.
-	leaf ifNil: [ ^ self ].
+	leaf ifNil: [ ^ self closedWhileHidden: anAnnouncement window ].
 	anAnnouncement window announcer unsubscribe: self.
 	tree := tree close: leaf.
-	autoTile ifTrue: [ self place ]
+	autoTile ifTrue: [ self place ].
+	self leaveWorkspaceIfEmpty
 ]
 
 { #category : 'announcements' }
@@ -822,4 +1064,76 @@ TatamiWindowManager >> windows [
 	"The windows I place, left to right and top to bottom."
 
 	^ tree contents reject: [ :each | self isHolder: each ]
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> workspace [
+	"The workspace shown."
+
+	^ workspace ifNil: [
+		  workspace := TatamiWorkspace new.
+		  workspaces := OrderedCollection with: workspace.
+		  workspace ]
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> workspaceAt: anInteger [
+	"Show the workspace of that number, when there is one."
+
+	(anInteger between: 1 and: self workspaces size) ifTrue: [ self switchTo: (self workspaces at: anInteger) ]
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> workspaceMenu [
+	"A menu of the workspaces, the one shown marked, and what can be done with them, each with its keys."
+
+	| menu |
+	menu := MenuMorph new.
+	self workspaces doWithIndex: [ :each :index |
+		self
+			add: (each == self workspace
+					 ifTrue: [ '* ' ]
+					 ifFalse: [ '  ' ]) , (self labelOf: each)
+			selector: #switchTo:
+			arguments: { each }
+			keys: {
+					#workspaceAt:.
+					index }
+			to: menu ].
+	menu addLine.
+	{
+		('New workspace' -> #newWorkspace).
+		('Next workspace' -> #nextWorkspace).
+		('The workspace last shown' -> #previousWorkspace).
+		('Name this workspace' -> #renameWorkspace) } do: [ :each |
+		self
+			add: each key
+			selector: each value
+			arguments: #(  )
+			keys: each value
+			to: menu ].
+	^ menu
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> workspaceNumber [
+
+	^ self workspaces indexOf: self workspace
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> workspaceOf: aWindow [
+	"The workspace that has the window, or nil."
+
+	self storeTree.
+	^ self workspaces
+		  detect: [ :each | (each tree leafOf: aWindow) isNotNil ]
+		  ifNone: [ nil ]
+]
+
+{ #category : 'workspaces' }
+TatamiWindowManager >> workspaces [
+
+	self workspace.
+	^ workspaces
 ]

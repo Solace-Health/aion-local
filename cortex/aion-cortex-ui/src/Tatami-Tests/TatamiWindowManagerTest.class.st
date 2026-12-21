@@ -63,6 +63,14 @@ TatamiWindowManagerTest >> pressKey: aKey character: anInteger modifiers: modifi
 	(self currentWorld activeHand keyboardFocus ifNil: [ self currentWorld ]) handleKeyDown: event
 ]
 
+{ #category : 'typing' }
+TatamiWindowManagerTest >> pressNamed: aString modifiers: anInteger [
+	"A key that has no character to find it by goes down."
+
+	(anInteger bitAnd: 8) > 0 ifTrue: [ self pressKey: (KeyboardKey named: 'SHIFT_L') character: 0 modifiers: 8 ].
+	self pressKey: (KeyboardKey named: aString) character: 0 modifiers: anInteger
+]
+
 { #category : 'running' }
 TatamiWindowManagerTest >> setUp [
 
@@ -158,6 +166,44 @@ TatamiWindowManagerTest >> testANewWindowGoesBelowWhenBesideWouldBeTooNarrow [
 	self assert: two bounds equals: (0 @ 400 corner: 1000 @ 800)
 ]
 
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testANewWorkspaceHidesTheWindowsAndTakesNewOnes [
+
+	| one two three |
+	one := self open: 'one'.
+	two := self open: 'two'.
+	manager newWorkspace.
+	self assert: manager workspaces size equals: 2.
+	self assert: manager workspaceNumber equals: 2.
+	self deny: one visible.
+	self deny: two visible.
+	self assert: (one hasProperty: #noTaskbarTask).
+	self assert: manager windows isEmpty.
+	three := self open: 'three'.
+	self assert: three bounds equals: (0 @ 0 corner: 1000 @ 800).
+	manager previousWorkspace.
+	self assert: manager workspaceNumber equals: 1.
+	self assert: one visible.
+	self deny: (one hasProperty: #noTaskbarTask).
+	self deny: three visible.
+	self assert: one bounds equals: (0 @ 0 corner: 500 @ 800).
+	self assert: manager windows asArray equals: { one. two }
+]
+
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testAWindowClosedWhileHiddenLeavesItsWorkspace [
+
+	| one two |
+	one := self open: 'one'.
+	two := self open: 'two'.
+	manager newWorkspace.
+	self open: 'three'.
+	two delete.
+	manager workspaceAt: 1.
+	self assert: manager windows asArray equals: { one }.
+	self assert: one bounds equals: (0 @ 0 corner: 1000 @ 800)
+]
+
 { #category : 'tests - by hand' }
 TatamiWindowManagerTest >> testAWindowDraggedByItsTitleLeavesTheBordersAlone [
 
@@ -195,6 +241,19 @@ TatamiWindowManagerTest >> testAWindowThatReshapesItselfLaterIsPutBack [
 	self currentWorld doOneCycle.
 	self assert: two bounds equals: (500 @ 0 corner: 1000 @ 800).
 	self assert: one bounds equals: (0 @ 0 corner: 500 @ 800)
+]
+
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testActivatingAHiddenWindowShowsItsWorkspace [
+
+	| one |
+	one := self open: 'one'.
+	manager newWorkspace.
+	self open: 'two'.
+	one activate.
+	self assert: manager workspaceNumber equals: 1.
+	self assert: one visible.
+	self assert: manager focused identicalTo: one
 ]
 
 { #category : 'tests' }
@@ -239,6 +298,17 @@ TatamiWindowManagerTest >> testAnEdgeDraggedPastTheEndOfTheSpaceIsPutBack [
 	self assert: one bounds equals: (0 @ 0 corner: 500 @ 800)
 ]
 
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testAnEmptyWorkspaceGoesWhenItIsLeft [
+
+	self open: 'one'.
+	manager newWorkspace.
+	self assert: manager workspaces size equals: 2.
+	manager previousWorkspace.
+	self assert: manager workspaces size equals: 1.
+	self assert: manager workspaceNumber equals: 1
+]
+
 { #category : 'tests' }
 TatamiWindowManagerTest >> testAutoTileOffLeavesWindowsWhereTheyAre [
 
@@ -275,6 +345,19 @@ TatamiWindowManagerTest >> testClosingAWindowGivesItsSpaceToWhatWasBeside [
 	two delete.
 	self assert: manager windows asArray equals: { one }.
 	self assert: one bounds equals: (0 @ 0 corner: 1000 @ 800)
+]
+
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testClosingTheLastWindowOfAWorkspaceLeavesIt [
+
+	| one two |
+	one := self open: 'one'.
+	manager newWorkspace.
+	two := self open: 'two'.
+	two delete.
+	self assert: manager workspaces size equals: 1.
+	self assert: one visible.
+	self assert: manager focused identicalTo: one
 ]
 
 { #category : 'tests' }
@@ -400,6 +483,33 @@ TatamiWindowManagerTest >> testKeysDoNothingWhenStopped [
 	manager stop.
 	self prefix; press: $x.
 	self assert: (self currentWorld submorphs select: [ :each | windows includes: each ]) size equals: 2
+]
+
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testKeysForWorkspaces [
+
+	| one two |
+	one := self open: 'one'.
+	self prefix; press: $c.
+	self assert: manager workspaceNumber equals: 2.
+	two := self open: 'two'.
+	self prefix; press: $1.
+	self assert: manager workspaceNumber equals: 1.
+	self prefix.
+	self pressNamed: 'SEMICOLON' modifiers: 0.
+	self assert: manager workspaceNumber equals: 2.
+	self prefix.
+	self pressNamed: 'PERIOD' modifiers: 8.
+	self assert: manager workspaceNumber equals: 1.
+	self prefix.
+	self pressNamed: 'COMMA' modifiers: 8.
+	self assert: manager workspaceNumber equals: 2.
+	self prefix; press: $1 modifiers: 8.
+	self assert: manager workspaces size equals: 2.
+	self assert: manager windows isEmpty.
+	self prefix; press: $1.
+	self assert: manager windows asArray equals: { one. two }.
+	self assert: manager workspaces size equals: 1
 ]
 
 { #category : 'tests - panes' }
@@ -555,6 +665,24 @@ TatamiWindowManagerTest >> testNewWindowsTakeHalfOfTheFocusedOne [
 	self assert: three bounds equals: (500 @ 400 corner: 1000 @ 800)
 ]
 
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testNextWorkspaceGoesRound [
+
+	self open: 'one'.
+	manager newWorkspace.
+	self open: 'two'.
+	manager newWorkspace.
+	self open: 'three'.
+	manager nextWorkspace.
+	self assert: manager workspaceNumber equals: 1.
+	manager nextWorkspace.
+	self assert: manager workspaceNumber equals: 2.
+	manager workspaceAt: 3.
+	self assert: manager workspaceNumber equals: 3.
+	manager workspaceAt: 7.
+	self assert: manager workspaceNumber equals: 3
+]
+
 { #category : 'tests' }
 TatamiWindowManagerTest >> testRotateMovesTheWindowsRound [
 
@@ -565,6 +693,26 @@ TatamiWindowManagerTest >> testRotateMovesTheWindowsRound [
 	self assert: two bounds equals: (0 @ 0 corner: 500 @ 800).
 	self assert: one bounds equals: (500 @ 0 corner: 1000 @ 800).
 	self assert: manager focused identicalTo: one
+]
+
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testSendingTheFocusedWindowToAnotherWorkspace [
+
+	| one two three |
+	one := self open: 'one'.
+	two := self open: 'two'.
+	manager newWorkspace.
+	three := self open: 'three'.
+	manager workspaceAt: 1.
+	manager focusOn: two.
+	manager moveFocusedToWorkspace: 2.
+	self deny: two visible.
+	self assert: one bounds equals: (0 @ 0 corner: 1000 @ 800).
+	manager workspaceAt: 2.
+	self assert: manager windows asArray equals: { three. two }.
+	self assert: two visible.
+	self assert: three bounds equals: (0 @ 0 corner: 500 @ 800).
+	self assert: two bounds equals: (500 @ 0 corner: 1000 @ 800)
 ]
 
 { #category : 'tests - settings' }
@@ -614,6 +762,20 @@ TatamiWindowManagerTest >> testStoppedManagerLeavesNewWindowsAlone [
 	self assert: one bounds equals: (10 @ 10 corner: 310 @ 210)
 ]
 
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testStoppingShowsTheWindowsOfEveryWorkspace [
+
+	| one two |
+	one := self open: 'one'.
+	manager newWorkspace.
+	two := self open: 'two'.
+	manager stop.
+	self assert: one visible.
+	self assert: two visible.
+	self deny: (one hasProperty: #noTaskbarTask).
+	self assert: manager button isNil
+]
+
 { #category : 'tests' }
 TatamiWindowManagerTest >> testSwapChangesPlaces [
 
@@ -626,6 +788,18 @@ TatamiWindowManagerTest >> testSwapChangesPlaces [
 	self assert: manager focused identicalTo: two
 ]
 
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testTheButtonSaysWhichWorkspaceIsShown [
+
+	self open: 'one'.
+	self assert: manager button contents equals: '1'.
+	manager nameWorkspace: 'sessions'.
+	self assert: manager button contents equals: '1: sessions'.
+	manager newWorkspace.
+	self assert: manager button contents equals: '2'.
+	self assert: manager button world identicalTo: self currentWorld
+]
+
 { #category : 'tests - holders' }
 TatamiWindowManagerTest >> testTheCloseKeyTakesAFocusedHolderAway [
 
@@ -636,6 +810,29 @@ TatamiWindowManagerTest >> testTheCloseKeyTakesAFocusedHolderAway [
 	self assert: manager holders isEmpty.
 	self assert: one bounds equals: (0 @ 0 corner: 1000 @ 800).
 	self assert: one world identicalTo: self currentWorld
+]
+
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testTheFirstWorkspaceStaysWhenEmpty [
+
+	| one |
+	one := self open: 'one'.
+	one delete.
+	self assert: manager workspaces size equals: 1.
+	self assert: manager windows isEmpty
+]
+
+{ #category : 'tests - workspaces' }
+TatamiWindowManagerTest >> testTheListShowsTheKeys [
+
+	| items |
+	self open: 'one'.
+	manager nameWorkspace: 'sessions'.
+	manager newWorkspace.
+	self open: 'two'.
+	items := manager workspaceMenu items.
+	self assert: (items collect: [ :each | each contents ]) asArray equals: #( '  1: sessions' '* 2' 'New workspace' 'Next workspace' 'The workspace last shown' 'Name this workspace' ).
+	self assert: (items collect: [ :each | each keyText ]) asArray equals: #( 'Ctrl-z 1' 'Ctrl-z 2' 'Ctrl-z c' 'Ctrl-z >' 'Ctrl-z <' 'Ctrl-z ,' )
 ]
 
 { #category : 'tests - keys' }

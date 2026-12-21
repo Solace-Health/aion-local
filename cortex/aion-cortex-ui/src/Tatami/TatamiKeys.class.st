@@ -9,6 +9,12 @@ I bind the commands of TatamiWindowManager to keys, behind Ctrl-z, for every win
 	Ctrl-z Ctrl-o       the windows move round
 	Ctrl-z Space        arrange by the next layout
 	Ctrl-z x            close the focused window
+	Ctrl-z c            a new workspace
+	Ctrl-z 1 to 9       the workspace of that number
+	Ctrl-z > < ;        the next workspace, and the one last shown
+	Ctrl-z ,            name the workspace
+	Ctrl-z W            the list of workspaces
+	Ctrl-z Shift-1 to 9 send the focused window to that workspace
 
 A split puts a holder in the new half for the next window to fill.
 
@@ -29,27 +35,9 @@ Class {
 
 { #category : 'keymap' }
 TatamiKeys class >> bindings [
-	"For each key after the prefix: the name of the key, whether Shift is held, whether Ctrl is held, and the command. | and _ are each there twice: a keyboard sends them as Shift with the key they are printed on, and may send them as keys of their own."
+	"For each key after the prefix: the name of the key, whether Shift is held, whether Ctrl is held, the command, and how the key is written for someone to read. A command is a selector for the window manager, or a selector and its argument."
 
-	^ #(
-		   #( 'H' false false #focusLeft )
-		   #( 'J' false false #focusDown )
-		   #( 'K' false false #focusUp )
-		   #( 'L' false false #focusRight )
-		   #( 'W' false false #focusNext )
-		   #( 'BACKSLASH' true false #splitRight )
-		   #( 'BAR' false false #splitRight )
-		   #( 'BAR' true false #splitRight )
-		   #( 'MINUS' true false #splitBelow )
-		   #( 'UNDERSCORE' false false #splitBelow )
-		   #( 'UNDERSCORE' true false #splitBelow )
-		   #( 'H' true false #moveBorderLeft )
-		   #( 'J' true false #moveBorderDown )
-		   #( 'K' true false #moveBorderUp )
-		   #( 'L' true false #moveBorderRight )
-		   #( 'O' false true #rotate )
-		   #( 'SPACE' false false #nextLayout )
-		   #( 'X' false false #closeFocused ) )
+	^ self fixedBindings , self workspaceBindings
 ]
 
 { #category : 'keymap' }
@@ -82,6 +70,37 @@ TatamiKeys class >> commandFor: aKeyboardEvent [
 	^ binding fourth
 ]
 
+{ #category : 'keymap' }
+TatamiKeys class >> fixedBindings [
+	"| and _ are each there three times: a keyboard sends them as Shift with the key they are printed on, and may send them as keys of their own."
+
+	^ #(
+		   #( 'H' false false #focusLeft 'h' )
+		   #( 'J' false false #focusDown 'j' )
+		   #( 'K' false false #focusUp 'k' )
+		   #( 'L' false false #focusRight 'l' )
+		   #( 'W' false false #focusNext 'w' )
+		   #( 'BACKSLASH' true false #splitRight '|' )
+		   #( 'BAR' false false #splitRight '|' )
+		   #( 'BAR' true false #splitRight '|' )
+		   #( 'MINUS' true false #splitBelow '_' )
+		   #( 'UNDERSCORE' false false #splitBelow '_' )
+		   #( 'UNDERSCORE' true false #splitBelow '_' )
+		   #( 'H' true false #moveBorderLeft 'H' )
+		   #( 'J' true false #moveBorderDown 'J' )
+		   #( 'K' true false #moveBorderUp 'K' )
+		   #( 'L' true false #moveBorderRight 'L' )
+		   #( 'O' false true #rotate 'Ctrl-o' )
+		   #( 'SPACE' false false #nextLayout 'Space' )
+		   #( 'X' false false #closeFocused 'x' )
+		   #( 'C' false false #newWorkspace 'c' )
+		   #( 'PERIOD' true false #nextWorkspace '>' )
+		   #( 'COMMA' true false #previousWorkspace '<' )
+		   #( 'SEMICOLON' false false #previousWorkspace ';' )
+		   #( 'COMMA' false false #renameWorkspace ',' )
+		   #( 'W' true false #showWorkspaceMenu 'W' ) )
+]
+
 { #category : 'class initialization' }
 TatamiKeys class >> initialize [
 
@@ -95,6 +114,17 @@ TatamiKeys class >> install [
 	((KMRepository default includesCategoryNamed: self category) and: [
 		 (KMRepository default categoryForName: self category) allEntries keymaps notEmpty ]) ifFalse: [
 		KMPragmaKeymapBuilder uniqueInstance reset ]
+]
+
+{ #category : 'keymap' }
+TatamiKeys class >> keyTextFor: aCommand [
+	"How the keys of the command are written, as for a menu, or nil when it has none."
+
+	| binding |
+	binding := self bindings
+		           detect: [ :each | each fourth = aCommand ]
+		           ifNone: [ ^ nil ].
+	^ 'Ctrl-z ' , binding fifth
 ]
 
 { #category : 'keymap' }
@@ -128,8 +158,10 @@ TatamiKeys class >> paneHostOf: aWindow [
 
 { #category : 'keymap' }
 TatamiKeys class >> perform: aCommand [
-	"The panes of the focused window come first, when it shows a TatamiPresenter and that has somewhere for the command to go. Otherwise the command is for the windows, when their manager is running."
+	"The panes of the focused window come first, when it shows a TatamiPresenter and that has somewhere for the command to go. Otherwise the command is for the windows, when their manager is running. A command with an argument is only for the windows."
 
+	aCommand isSymbol ifFalse: [
+		^ TatamiWindowManager isRunning ifTrue: [ TatamiWindowManager current perform: aCommand first withArguments: aCommand allButFirst ] ].
 	(self paneHost ifNil: [ false ] ifNotNil: [ :host | host handle: aCommand ]) ifTrue: [ ^ self ].
 	TatamiWindowManager isRunning ifTrue: [ TatamiWindowManager current perform: aCommand ]
 ]
@@ -138,4 +170,28 @@ TatamiKeys class >> perform: aCommand [
 TatamiKeys class >> prefix [
 
 	^ $z control
+]
+
+{ #category : 'keymap' }
+TatamiKeys class >> workspaceBindings [
+	"A digit shows the workspace of that number. With Shift it sends the focused window there."
+
+	^ (1 to: 9) flatCollect: [ :number |
+		  {
+			  {
+				  number printString.
+				  false.
+				  false.
+				  {
+					  #workspaceAt:.
+					  number }.
+				  number printString }.
+			  {
+				  number printString.
+				  true.
+				  false.
+				  {
+					  #moveFocusedToWorkspace:.
+					  number }.
+				  'Shift-' , number printString } } ]
 ]
