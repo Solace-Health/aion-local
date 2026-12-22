@@ -1,0 +1,5 @@
+# The cache direnv keeps for the flake.
+.direnv/
+
+# Where the VM is built.
+build/
