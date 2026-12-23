@@ -129,28 +129,41 @@ the methods changed.
 
 ## Vim keys
 
-`src` holds two packages, both empty:
+The prompt of an agent session has vim keys. Command Shift V turns them on
+and off, and so does the button under the prompt, which shows the state: vim
+off, INSERT, NORMAL, VISUAL or V-LINE. A prompt opened later starts the way
+the last one was left.
 
-- `BrickVimMode`, for the modes and the interpreter of commands.
-- `BrickVimMode-Tests`.
+- Off: the prompt is as Glamorous Toolkit has it.
+- Insert mode: the same, but Escape leads to normal mode.
+- Normal mode: none of the editing keys of Glamorous Toolkit, those with
+  Command included. The cursor is a block. Command Return still sends.
+- Visual mode: normal mode with a selection. A selection made with the mouse
+  in normal mode is taken as one.
 
-`load.st` loads `BrickVimMode` into the image through
-`BaselineOfBrickVimMode`.
+With the keys on, the prompt shows the text as typed and does not draw it as
+Markdown.
 
-The text editors of Glamorous Toolkit are Brick's. An editor has a mode object
-(`BrTextEditorMode`), which supplies its shortcuts and its event handlers, and
-every editable mode hands what is typed to `BrTextEditorInsertionHandler`.
-A normal mode is a mode without that handler and with a handler that reads
-commands in its place. Moving, selecting, deleting and inserting are already
-objects that act on every cursor (`BrTextEditorNavigator`,
-`BrTextEditorSelecter`, `BrTextEditorDeleter`, `BrTextEditorInserter`).
+What there is: `h j k l`, `w b e`, `0 ^ $`, `gg G`, `f F t T` with `;` and
+`,`; `d c y` with a motion or doubled; `x D C r`; `i a I A o O`; `p P`; `u`
+and Control R; `.`; `v V`; counts. Yanking and deleting write the clipboard of
+the system and putting reads it. Not there: text objects, searching, `%`, the
+named and numbered registers, the command line, macros.
 
-What Brick does not have:
+`src/BrickVimMode` holds it:
 
-- reading a command of several keys: counts, an operator with a motion,
-  registers, repeating the last change;
-- vim's motions beyond character, word, line and whole text: to a character,
-  by paragraph, to the matching bracket, inner and around objects;
-- a block cursor and something that shows the mode;
-- one place to turn the keys on for every editor. Each tool sets the mode of
-  its own editors, and a Lepiter page is one editor for each snippet.
+- `VimText` answers where a motion leads in a string.
+- `VimRegisters` keeps what is yanked; its comment says where the other
+  registers would go.
+- `VimKeys` reads the keys of a command and carries it out on one editor.
+- `VimNormalMode` and `VimInsertMode` are the modes it gives the editor, and
+  `VimKeyHandler` hands it what is typed.
+
+It replaces two methods, which have to follow an upgrade:
+`BrTextEditorParagraphElement>>measureCursors:paragraph:` (Brick v0.9.230),
+for the block cursor, and `GtLACPChatElement>>updateInputStyler` (gt4llm
+v0.7.409), where the prompt gets its keys and its styling.
+
+`VimKeys on: anEditorElement` gives any Brick editor the keys. Nothing but the
+prompt asks for them yet: each tool of Glamorous Toolkit sets the mode of its
+own editors, and a Lepiter page is one editor for each snippet.
