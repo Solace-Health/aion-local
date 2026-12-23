@@ -1,7 +1,13 @@
-"Loads the vim keys into a Glamorous Toolkit image and saves it. Run from this directory."
+"Makes a released Glamorous Toolkit image into the studio and saves it. Run from this directory by the assemble-image app of the flake, or by hand:
+
+	GlamorousToolkit-cli <image> st load.st"
 
 Metacello new
 	baseline: 'BrickVimMode';
 	repository: 'tonel://' , (FileLocator workingDirectory / 'src') fullName;
 	load.
+
+"The dark theme, for the windows there are and the ones opened later."
+BrGlamorousDarkTheme new installAsDefault.
+
 Smalltalk snapshot: true andQuit: true.

@@ -3,8 +3,9 @@
 A [Glamorous Toolkit](https://gtoolkit.com) client for agent sessions. It
 follows `../aion-cortex-ui`, the Pharo studio this started from.
 
-Nothing of the studio is here yet. What is here builds the Glamorous Toolkit
-VM and holds the empty packages the vim keys go into.
+Little of the studio is here yet. What is here builds the Glamorous Toolkit
+VM, assembles an image with the dark theme, and holds the empty packages the
+vim keys go into.
 
 ## Building the VM
 
@@ -27,11 +28,22 @@ runs that build as upstream does, outside the sandbox, with its inputs pinned.
 Only `aarch64-darwin` is set up. The C compiler is Apple's command line
 tools, which have to be installed.
 
-## The image
+## Assembling the studio
 
-The VM runs a Glamorous Toolkit image, which is not built here. A release of
-Glamorous Toolkit holds one together with its sources; v1.1.772 is the release
-the packages here are written against.
+    nix run .#assemble-image
+
+This makes `build/studio` anew each time it is run. It takes the image of
+Glamorous Toolkit v1.1.772 from that release, puts the VM built above beside
+it, and runs `load.st` in the image, which saves it. A window opens while it
+runs: an image run without one is saved with a world that shows nothing. `load.st` is where what
+the studio loads and sets is written down: the packages in `src`, and the dark
+theme as the default.
+
+    open build/studio/GlamorousToolkit.app
+
+The image is not built from source. A Glamorous Toolkit image is made by
+loading some fifty repositories into a Pharo image, which upstream does for
+each release.
 
 ## Vim keys
 
@@ -40,7 +52,8 @@ the packages here are written against.
 - `BrickVimMode`, for the modes and the interpreter of commands.
 - `BrickVimMode-Tests`.
 
-`load.st` loads them into an image through `BaselineOfBrickVimMode`.
+`load.st` loads `BrickVimMode` into the image through
+`BaselineOfBrickVimMode`.
 
 The text editors of Glamorous Toolkit are Brick's. An editor has a mode object
 (`BrTextEditorMode`), which supplies its shortcuts and its event handlers, and

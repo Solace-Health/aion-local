@@ -36,9 +36,16 @@
           inherit gtoolkit-vm-builder;
           buildTools = buildTools pkgs;
         };
+        assemble-image = pkgs.callPackage ./nix/assemble-image.nix { };
       });
 
       apps = forAllSystems (pkgs: {
+        assemble-image = {
+          type = "app";
+          program = "${
+            self.packages.${pkgs.stdenv.hostPlatform.system}.assemble-image
+          }/bin/assemble-image";
+        };
         build-vm = {
           type = "app";
           program = "${
@@ -52,6 +59,7 @@
           packages = buildTools pkgs ++ [
             self.packages.${pkgs.stdenv.hostPlatform.system}.gtoolkit-vm-builder
             self.packages.${pkgs.stdenv.hostPlatform.system}.build-gtoolkit-vm
+            self.packages.${pkgs.stdenv.hostPlatform.system}.assemble-image
           ];
         };
       });
