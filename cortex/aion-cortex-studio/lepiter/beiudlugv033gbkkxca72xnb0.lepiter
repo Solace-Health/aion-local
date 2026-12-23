@@ -39,7 +39,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "Glamorous Toolkit draws its text (labels, buttons, pages, replies) in Source Sans Pro. The studio lets another family take that place. The font of code is not changed."
+				"string" : "Glamorous Toolkit draws its text in Source Sans Pro and its code in Source Code Pro. The studio lets other fonts take their place, one for each role the themes of Glamorous Toolkit have a font for: text, code, labels, buttons and titles."
 			},
 			{
 				"__type" : "textSnippet",
@@ -76,7 +76,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "Run the snippet below with the inspect button. The picker opens beside it: each family of the system with a few words drawn in it. Click one to make it the text font."
+				"string" : "Run the snippet below with the inspect button. The picker opens beside it. Click a role on the left, then a family in the middle; the field above the families narrows the list, and Smaller and Larger change the size. The sample on the right follows each choice."
 			},
 			{
 				"__type" : "pharoSnippet",
@@ -147,7 +147,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "What is already on the screen keeps its font; what is opened afterwards has the new one. The choice is kept when the image is saved."
+				"string" : "Choosing changes only the sample. Use in this image makes the choice the fonts of the image: what is already on the screen keeps its font, and what is opened afterwards has the new ones. The choice is kept when the image is saved."
 			},
 			{
 				"__type" : "textSnippet",
@@ -221,7 +221,7 @@
 				"paragraphStyle" : {
 					"__type" : "textStyle"
 				},
-				"string" : "Back to Source Sans Pro:"
+				"string" : "Back to the fonts of Glamorous Toolkit, which the picker also has a button for:"
 			},
 			{
 				"__type" : "pharoSnippet",

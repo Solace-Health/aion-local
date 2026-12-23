@@ -55,7 +55,9 @@ writes them back here.
 - **MCP server** starts the MCP server of the image, so that an agent can work
   in the image, and says how to tell Claude Code about it. Nothing starts the
   server unless that page is used.
-- **Fonts** opens the picker for the text font.
+- **Fonts** opens the picker for the fonts of the image.
+- **Theme and fonts** opens the theme in use, with the theme editor of
+  Glamorous Toolkit as one of its views, and the font picker.
 
 ## Code blocks in an agent's reply
 
@@ -86,24 +88,31 @@ the output of a terminal or a piece of text. The copy is of
 Gt4Llm v0.7.409 and has to follow that method when Glamorous Toolkit is
 upgraded.
 
-## The text font
+## Fonts
 
 Glamorous Toolkit draws its text in Source Sans Pro and its code in Source Code
-Pro. `StudioFonts` lets another family take the place of the first; the font
-of code is left alone. Any family installed on the system can be named.
+Pro. `StudioFonts` lets other fonts take their place, one for each role the
+themes of Glamorous Toolkit have a font for: text, code, labels, buttons and
+titles. Any family installed on the system can be named.
 
-    StudioFonts textFamily: 'Avenir Next'.
+    StudioFonts family: 'Avenir Next' for: #text.
+    StudioFonts size: 15 for: #text.
     StudioFonts reset.
 
-`StudioFontPicker new` shows the families with a few words drawn in each, and
-a click makes one the text font. The page "Fonts" opens it.
+`StudioFontPicker new` is for choosing them by looking: the roles on the left,
+the families in the middle with a few words drawn in each, and on the right a
+sample of a title, labels, buttons, prose and code in the fonts chosen.
+Choosing changes only the sample; a button makes the choice the fonts of the
+image, and another puts those of Glamorous Toolkit back. The page "Fonts"
+opens it.
 
-Glamorous Toolkit has no one place for the text font. Its themes keep one as
-a constant, and a few methods name the family themselves. So the package
-writes the family into the constants of the theme, and replaces four methods
-(in `TBlTextStyleable`, `BrGlamorousTextLabelAptitude` and `GtPhlowText`) with
-ones that ask `StudioFonts`. They are copies of Brick v0.9.230 and of Glamorous
-Toolkit v1.1.772.
+Glamorous Toolkit has no one place that all its text asks for a font. Its
+themes keep a font per role as a constant, and a few methods name the
+families themselves. So the package writes its fonts into the constants of
+the theme, and replaces eight methods (in `TBlTextStyleable`,
+`BrGlamorousTextLabelAptitude` and `GtPhlowText`) with ones that ask
+`StudioFonts`. They are copies of Brick v0.9.230 and of Glamorous Toolkit
+v1.1.772.
 
 ## Following an upgrade of Glamorous Toolkit
 
