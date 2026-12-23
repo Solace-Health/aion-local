@@ -1,10 +1,10 @@
 "
 I draw a fenced code block of an agent's reply, for the languages I am registered under.
 
-A reply is drawn by {{gtClass:GtLMessageStyler}}. It knows the Smalltalk blocks, which it turns into coders, and leaves a block in any other language as plain text. It asks me for a handler by the name after the opening fence, and a handler draws the block.
+A reply is drawn by {{gtClass:GtLMessageStyler}}. It knows the Smalltalk blocks, which it turns into coders, and leaves a block in any other language as plain text. A block that names no language is left plain too. It asks me for a handler by the name after the opening fence, and a handler draws the block.
 
 There are two kinds of handler:
-- {{gtClass:StudioParserCodeBlock}} colours the code with the styler of a parser;
+- {{gtClass:StudioParserCodeBlock}} colours the code with the styler of a parser, and {{gtClass:StudioShellCodeBlock}} colours shell;
 - {{gtClass:StudioElementCodeBlock}} puts an element in the place of the code.
 
 Register a handler under the names a block may carry:
@@ -26,7 +26,7 @@ Class {
 
 { #category : #registry }
 StudioCodeBlock class >> defaultHandlers [
-	"The languages Glamorous Toolkit has a parser with a styler for, under the names agents write after a fence"
+	"The languages Glamorous Toolkit has a parser with a styler for, under the names agents write after a fence, and shell, which it has no grammar for"
 
 	| defaults |
 	defaults := Dictionary new.
@@ -36,7 +36,6 @@ StudioCodeBlock class >> defaultHandlers [
 		#( 'json' ) -> #JSONParser.
 		#( 'yaml' 'yml' ) -> #YAMLParser.
 		#( 'elixir' 'ex' 'exs' ) -> #ElixirParser.
-		#( 'bash' 'sh' 'shell' 'zsh' ) -> #GtShellScriptParser.
 		#( 'javascript' 'js' ) -> #JSParser.
 		#( 'typescript' 'ts' ) -> #TypeScriptParser.
 		#( 'rust' 'rs' ) -> #RustParser.
@@ -52,6 +51,7 @@ StudioCodeBlock class >> defaultHandlers [
 				| handler |
 				handler := StudioParserCodeBlock parser: aParserClass.
 				each key do: [ :aName | defaults at: aName put: handler ] ] ].
+	#( 'shell' 'sh' 'bash' 'zsh' ) do: [ :aName | defaults at: aName put: StudioShellCodeBlock new ].
 	^ defaults
 ]
 

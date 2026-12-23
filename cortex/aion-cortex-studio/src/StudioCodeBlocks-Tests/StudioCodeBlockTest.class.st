@@ -62,9 +62,12 @@ StudioCodeBlockTest >> testABlockInAnUnknownLanguageIsLeftAsItWas [
 ]
 
 { #category : #tests }
-StudioCodeBlockTest >> testABlockWithoutALanguageHasNoHandler [
+StudioCodeBlockTest >> testABlockWithoutALanguageIsLeftPlain [
+	| text adornments |
 	self assert: (StudioCodeBlock for: nil) isNil.
-	self styled: (self fenced: '3 + 4' as: '')
+	text := self styled: (self fenced: '3 + 4' as: '').
+	adornments := self attributesIn: text where: [ :each | each isKindOf: BrTextAdornmentDynamicAttribute ].
+	self assert: adornments isEmpty
 ]
 
 { #category : #tests }
@@ -117,6 +120,49 @@ end'.
 ]
 
 { #category : #tests }
+StudioCodeBlockTest >> testShellIsColouredUnderEachOfItsNames [
+	| code plain |
+	code := 'for f in *.txt; do
+  echo "file: $f" | grep -v tmp # not these
+done'.
+	plain := self coloursOf: (self fenced: code as: 'unknown').
+	#( 'shell' 'sh' 'bash' 'zsh' ) do: [ :each |
+		self assert: (self coloursOf: (self fenced: code as: each)) size > (plain size + 3) description: each ]
+]
+
+{ #category : #tests }
+StudioCodeBlockTest >> testShellPartsAreRecognised [
+	| parts code |
+	code := 'NAME=x ls -la "$HOME" | grep -v ''tmp'' && echo $NAME 42 # done'.
+	parts := OrderedCollection new.
+	StudioShellCodeBlock new
+		scan: code
+		do: [ :start :stop :kind | parts add: (code copyFrom: start to: stop) -> kind ].
+	self assert: parts asArray equals: {
+		'NAME' -> #variable.
+		'ls' -> #command.
+		'-la' -> #option.
+		'"$HOME"' -> #string.
+		'|' -> #operator.
+		'grep' -> #command.
+		'-v' -> #option.
+		'''tmp''' -> #string.
+		'&&' -> #operator.
+		'echo' -> #command.
+		'$NAME' -> #variable.
+		'42' -> #number.
+		'# done' -> #comment }
+]
+
+{ #category : #tests }
+StudioCodeBlockTest >> testShellThatIsNotShellDoesNotFail [
+	#( '' '$' '"never closed' '${never closed' 'a=' '=' '|||' '[17:23:12] me@host dir % ls' ) do: [ :each |
+		StudioShellCodeBlock new scan: each do: [ :start :stop :kind |
+			self assert: start <= stop.
+			self assert: stop <= each size ] ]
+]
+
+{ #category : #tests }
 StudioCodeBlockTest >> testSmalltalkBlocksAreStillCoders [
 	| text adornments |
 	text := self styled: (self fenced: '3 + 4' as: 'smalltalk').
@@ -126,7 +172,7 @@ StudioCodeBlockTest >> testSmalltalkBlocksAreStillCoders [
 
 { #category : #tests }
 StudioCodeBlockTest >> testTheDefaultLanguagesHaveAParserWithAStyler [
-	#( 'ruby' 'python' 'json' 'yaml' 'elixir' 'bash' 'javascript' 'typescript' 'rust' ) do: [ :each |
+	#( 'ruby' 'python' 'json' 'yaml' 'elixir' 'javascript' 'typescript' 'rust' ) do: [ :each |
 		| handler |
 		handler := StudioCodeBlock named: each.
 		self assert: handler notNil description: each.

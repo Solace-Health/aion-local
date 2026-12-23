@@ -60,22 +60,28 @@ writes them back here.
 
 Glamorous Toolkit draws an agent's reply with `GtLMessageStyler`. Of the
 fenced code blocks it knows the Smalltalk ones, which it turns into coders; a
-block in any other language stays plain text.
+block in any other language stays plain text. It also takes a block that
+names no language for Smalltalk.
 
 `StudioCodeBlocks` makes that open. The styler asks `StudioCodeBlock` for a
 handler by the name after the opening fence, and the handler draws the block.
-There are two kinds:
+There are three kinds:
 
 - `StudioParserCodeBlock` colours the code with the styler of one of the
-  parsers Glamorous Toolkit ships. Ruby, Python, JSON, YAML, Elixir, shell,
+  parsers Glamorous Toolkit ships. Ruby, Python, JSON, YAML, Elixir,
   JavaScript, TypeScript, Rust and a few more are registered at the start.
+- `StudioShellCodeBlock` colours shell, under the names `shell`, `sh`, `bash`
+  and `zsh`. Glamorous Toolkit has no grammar for shell, so this one reads the
+  code a word at a time and takes its colours from the theme.
 - `StudioElementCodeBlock` puts an element in the place of the code. A
   subclass says which. None is registered yet.
 
     StudioCodeBlock register: aHandler as: #('name' 'alias')
 
 The styler has no place to plug this in, so the package replaces its
-`visitCodeBlock:` with a copy that has one statement added. The copy is of
+`visitCodeBlock:` with a copy that has that statement added. The copy also
+leaves a block that names no language plain, since such a block is most often
+the output of a terminal or a piece of text. The copy is of
 Gt4Llm v0.7.409 and has to follow that method when Glamorous Toolkit is
 upgraded.
 
