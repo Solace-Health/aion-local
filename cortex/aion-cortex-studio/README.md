@@ -4,9 +4,8 @@ A [Glamorous Toolkit](https://gtoolkit.com) client for agent sessions. It
 follows `../aion-cortex-ui`, the Pharo studio this started from.
 
 Little of the studio is here yet. What is here builds the Glamorous Toolkit
-VM, assembles an image with the dark theme, draws the code blocks of an
-agent's reply by their language, and holds the empty packages the vim keys go
-into.
+VM, assembles an image with the dark theme, draws an agent's reply and its
+code blocks, chooses the fonts, and gives the prompt of a session vim keys.
 
 ## Building the VM
 
@@ -91,6 +90,43 @@ leaves a block that names no language plain, since such a block is most often
 the output of a terminal or a piece of text. The copy is of
 Gt4Llm v0.7.409 and has to follow that method when Glamorous Toolkit is
 upgraded.
+
+## Markdown in an agent's reply
+
+Glamorous Toolkit reads an agent's reply with the grammar of its Lepiter
+pages. That grammar takes a word in backticks for Smalltalk and offers to make
+the class, and it cuts a bare URL into pieces at the colon and the `#`.
+
+`StudioMarkdown` reads a reply by its own rules:
+
+- Backticks hold a reference to something in some system. It is drawn in the
+  font of code and nothing is looked up from what it looks like. A language
+  is known only inside a fenced block that names it.
+- A URL is followed with a click, bare or as `[a label](target)`. The schemes
+  are `http`, `https`, `file`, `arn` and `srn`; the first two open in the
+  browser, `file` opens in the pane beside, and the last two are recognised
+  and lead nowhere yet. `StudioMarkdownLink schemes` is the list.
+- A `file` URL opens by the kind of file: a `.md` file as a
+  `StudioMarkdownFile`, a `.lepiter` file as the page it holds, and any other
+  as the file. A file that is not there is drawn in the colour of an error.
+- Fenced code blocks and tables are handed to Gt4Llm, so `StudioCodeBlocks`
+  still draws the blocks and a Smalltalk block can still be run.
+
+`StudioMarkdownStyler` is a subclass of `GtLMessageStyler`. Glamorous Toolkit
+makes its styler with `GtLMessageStyler new` in many places, so the package
+adds a class-side `new` that answers a `StudioMarkdownStyler`; with that every
+session gets it.
+
+A styler can have an origin, the file its text was read from. With one, a
+path in a link is relative to that file, `[[a name]]` leads to `a name.md`
+beside it, and a path in backticks is followed when the file is there.
+`StudioMarkdownFile` sets it, so a directory of Markdown files can be read
+from link to link:
+
+    (StudioMarkdownFile new file: 'README.md' asFileReference) inspect
+
+A reply has no origin. What follows a `#` in a target is kept as the anchor
+and not yet used.
 
 ## Fonts
 

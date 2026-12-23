@@ -2,7 +2,7 @@
 
 	GlamorousToolkit-cli <image> st load.st"
 
-#( 'BrickVimMode' 'StudioCodeBlocks' 'StudioFonts' ) do: [ :each |
+#( 'BrickVimMode' 'StudioCodeBlocks' 'StudioFonts' 'StudioMarkdown' ) do: [ :each |
 	Metacello new
 		baseline: each;
 		repository: 'tonel://' , (FileLocator workingDirectory / 'src') fullName;
