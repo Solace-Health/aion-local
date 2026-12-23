@@ -4,8 +4,9 @@ A [Glamorous Toolkit](https://gtoolkit.com) client for agent sessions. It
 follows `../aion-cortex-ui`, the Pharo studio this started from.
 
 Little of the studio is here yet. What is here builds the Glamorous Toolkit
-VM, assembles an image with the dark theme, and holds the empty packages the
-vim keys go into.
+VM, assembles an image with the dark theme, draws the code blocks of an
+agent's reply by their language, and holds the empty packages the vim keys go
+into.
 
 ## Building the VM
 
@@ -44,6 +45,29 @@ theme as the default.
 The image is not built from source. A Glamorous Toolkit image is made by
 loading some fifty repositories into a Pharo image, which upstream does for
 each release.
+
+## Code blocks in an agent's reply
+
+Glamorous Toolkit draws an agent's reply with `GtLMessageStyler`. Of the
+fenced code blocks it knows the Smalltalk ones, which it turns into coders; a
+block in any other language stays plain text.
+
+`StudioCodeBlocks` makes that open. The styler asks `StudioCodeBlock` for a
+handler by the name after the opening fence, and the handler draws the block.
+There are two kinds:
+
+- `StudioParserCodeBlock` colours the code with the styler of one of the
+  parsers Glamorous Toolkit ships. Ruby, Python, JSON, YAML, Elixir, shell,
+  JavaScript, TypeScript, Rust and a few more are registered at the start.
+- `StudioElementCodeBlock` puts an element in the place of the code. A
+  subclass says which. None is registered yet.
+
+    StudioCodeBlock register: aHandler as: #('name' 'alias')
+
+The styler has no place to plug this in, so the package replaces its
+`visitCodeBlock:` with a copy that has one statement added. The copy is of
+Gt4Llm v0.7.409 and has to follow that method when Glamorous Toolkit is
+upgraded.
 
 ## Vim keys
 

@@ -2,10 +2,11 @@
 
 	GlamorousToolkit-cli <image> st load.st"
 
-Metacello new
-	baseline: 'BrickVimMode';
-	repository: 'tonel://' , (FileLocator workingDirectory / 'src') fullName;
-	load.
+#( 'BrickVimMode' 'StudioCodeBlocks' ) do: [ :each |
+	Metacello new
+		baseline: each;
+		repository: 'tonel://' , (FileLocator workingDirectory / 'src') fullName;
+		load ].
 
 "The dark theme, for the windows there are and the ones opened later."
 BrGlamorousDarkTheme new installAsDefault.
