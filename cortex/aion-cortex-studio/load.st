@@ -2,7 +2,7 @@
 
 	GlamorousToolkit-cli <image> st load.st"
 
-#( 'BrickVimMode' 'StudioCodeBlocks' ) do: [ :each |
+#( 'BrickVimMode' 'StudioCodeBlocks' 'StudioFonts' ) do: [ :each |
 	Metacello new
 		baseline: each;
 		repository: 'tonel://' , (FileLocator workingDirectory / 'src') fullName;
@@ -16,5 +16,6 @@ LeDatabasesRegistry defaultLogicalDatabase
 
 "The dark theme, for the windows there are and the ones opened later."
 BrGlamorousDarkTheme new installAsDefault.
+StudioFonts apply.
 
 Smalltalk snapshot: true andQuit: true.

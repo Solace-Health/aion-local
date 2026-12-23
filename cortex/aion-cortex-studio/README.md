@@ -55,6 +55,7 @@ writes them back here.
 - **MCP server** starts the MCP server of the image, so that an agent can work
   in the image, and says how to tell Claude Code about it. Nothing starts the
   server unless that page is used.
+- **Fonts** opens the picker for the text font.
 
 ## Code blocks in an agent's reply
 
@@ -84,6 +85,34 @@ leaves a block that names no language plain, since such a block is most often
 the output of a terminal or a piece of text. The copy is of
 Gt4Llm v0.7.409 and has to follow that method when Glamorous Toolkit is
 upgraded.
+
+## The text font
+
+Glamorous Toolkit draws its text in Source Sans Pro and its code in Source Code
+Pro. `StudioFonts` lets another family take the place of the first; the font
+of code is left alone. Any family installed on the system can be named.
+
+    StudioFonts textFamily: 'Avenir Next'.
+    StudioFonts reset.
+
+`StudioFontPicker new` shows the families with a few words drawn in each, and
+a click makes one the text font. The page "Fonts" opens it.
+
+Glamorous Toolkit has no one place for the text font. Its themes keep one as
+a constant, and a few methods name the family themselves. So the package
+writes the family into the constants of the theme, and replaces four methods
+(in `TBlTextStyleable`, `BrGlamorousTextLabelAptitude` and `GtPhlowText`) with
+ones that ask `StudioFonts`. They are copies of Brick v0.9.230 and of Glamorous
+Toolkit v1.1.772.
+
+## Following an upgrade of Glamorous Toolkit
+
+The studio replaces a few methods of Glamorous Toolkit. Each is in a file
+named after its class, `<Class>.extension.st`, and says in a comment which
+version it copies. Tonel keeps one file per class, so after an upgrade only
+those classes need a look: compare their files between the old and the new
+tag of the repository they come from, and bring the copies up to date where
+the methods changed.
 
 ## Vim keys
 
