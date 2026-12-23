@@ -37,14 +37,24 @@ This makes `build/studio` anew each time it is run. It takes the image of
 Glamorous Toolkit v1.1.772 from that release, puts the VM built above beside
 it, and runs `load.st` in the image, which saves it. A window opens while it
 runs: an image run without one is saved with a world that shows nothing. `load.st` is where what
-the studio loads and sets is written down: the packages in `src`, and the dark
-theme as the default.
+the studio loads and sets is written down: the packages in `src`, the pages in
+`lepiter`, and the dark theme as the default.
 
     open build/studio/GlamorousToolkit.app
 
 The image is not built from source. A Glamorous Toolkit image is made by
 loading some fifty repositories into a Pharo image, which upstream does for
 each release.
+
+## Pages
+
+`lepiter` is a Lepiter database, registered in the image by `load.st` under the
+name Aion Cortex Studio. Its pages are edited in Glamorous Toolkit, which
+writes them back here.
+
+- **MCP server** starts the MCP server of the image, so that an agent can work
+  in the image, and says how to tell Claude Code about it. Nothing starts the
+  server unless that page is used.
 
 ## Code blocks in an agent's reply
 

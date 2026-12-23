@@ -3,3 +3,6 @@
 
 # Where the VM is built.
 build/
+
+# Copies Lepiter keeps of a page as it saves it.
+lepiter/*.bak
