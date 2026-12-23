@@ -18,4 +18,16 @@ LeDatabasesRegistry defaultLogicalDatabase
 BrGlamorousDarkTheme new installAsDefault.
 StudioFonts apply.
 
+"The dark theme of Glamorous Toolkit has what is read, pages, snippets and the replies of an agent, on 262626, and code in prose on 434343. The studio has them darker, for reading at length."
+{
+	#default -> #contentBackground -> '141414'.
+	#default -> #backdropBackground -> '141414'.
+	#markup -> #background -> '2A2A2A' } do: [ :each |
+	(BlTheme default perform: each key key)
+		constantAt: each key value
+		put: (Color fromHexString: each value) ].
+"A theme answers colours it has made from its constants, so they are made again, and the theme says that it has changed"
+#( #default #markup ) do: [ :each | (BlTheme default perform: each) refreshThemeable ].
+BlTheme default themeModified.
+
 Smalltalk snapshot: true andQuit: true.

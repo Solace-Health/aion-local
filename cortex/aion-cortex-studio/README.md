@@ -40,6 +40,10 @@ runs: an image run without one is saved with a world that shows nothing. `load.s
 the studio loads and sets is written down: the packages in `src`, the pages in
 `lepiter`, and the dark theme as the default.
 
+The dark theme of Glamorous Toolkit has what is read (pages, snippets and the
+replies of an agent) on `262626`, and code in prose on `434343`. `load.st`
+sets them to `141414` and `2A2A2A`, for reading at length.
+
     open build/studio/GlamorousToolkit.app
 
 The image is not built from source. A Glamorous Toolkit image is made by
